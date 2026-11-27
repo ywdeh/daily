@@ -1,0 +1,518 @@
+// Client state for the whole hub. Every change is optimistic (instant UI);
+// a debounced save pushes the snapshot to the server in the background.
+import { getContext, setContext } from 'svelte';
+import { addDays, diffDays, todayKey, weekday } from './dates.js';
+import { upgradeLearn } from './learn/progress.js';
+import { t } from './i18n.svelte.js';
+
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+/** Mood 1–5 → accent, red to light blue: rough ember, low amber, okay wheat, good sage, perfect sky. */
+export const MOOD_ACCENT = { 1: 'ember', 2: 'amber', 3: 'wheat', 4: 'sage', 5: 'sky', 6: 'plum' }; // 6 = sick
+
+/** "Glass of water x8" (or ×8, or "8x glass of water") → { title: 'Glass of water', goal: 8 }. */
+export function parseGoal(text) {
+	let title = text.trim();
+	let goal = 1;
+	const end = title.match(/\s*[x×]\s*(\d{1,2})$/i);
+	const start = title.match(/^(\d{1,2})\s*[x×]\s+/i);
+	if (end) {
+		goal = +end[1];
+		title = title.slice(0, end.index).trim();
+	} else if (start) {
+		goal = +start[1];
+		title = title.slice(start[0].length).trim();
+	}
+	return { title: title || text.trim(), goal: Math.max(1, Math.min(99, goal)) };
+}
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+
+// ---------------- built-in defaults ----------------
+// These live here, not in anyone's saved hub, so they can be changed at any time:
+// what's saved is only what each person made or changed themselves.
+
+/**
+ * Shown while your routine list is empty. The first time you tick, edit, move or
+ * delete one, they become your own list; adding a routine of your own replaces them.
+ */
+export const STARTER_ROUTINES = [
+	{ id: 'starter-stretch', title: 'Stretch' },
+	{ id: 'starter-water', title: 'Drink a glass of water', goal: 2 }
+];
+/** Settings anyone gets until they pick otherwise. Only differences from these are saved. */
+export const DEFAULT_SETTINGS = { name: '', theme: 'system', accent: 'mood', lang: 'en', sound: true }; // match device, match mood, English, words said aloud
+
+/** Only the settings that differ from the defaults; the rest follow the defaults. */
+const ownSettings = (s) => Object.fromEntries(Object.entries(s).filter(([k, v]) => DEFAULT_SETTINGS[k] !== v));
+
+export function defaultState() {
+	return {
+		version: 1,
+		settings: { ...DEFAULT_SETTINGS },
+		routines: [], // empty shows STARTER_ROUTINES
+		completions: {},
+		counts: {}, // counted routines: counts[day][routineId] = times done
+		tasks: [],
+		journal: {},
+		notes: [], // the welcome note is built in (see about.js), not stored
+		learn: defaultLearn()
+	};
+}
+
+/**
+ * The Serbian course. done: lessons finished (id → day). tests: checkpoints passed
+ * (unit id → day). items: every word met, with its review box and next due day.
+ * days: how many sessions were finished on each day.
+ */
+const defaultLearn = () => ({ done: {}, tests: {}, items: {}, days: {}, ids: 2 });
+
+/** Drop counts left behind by routines that were deleted. */
+function pruneCounts(counts, routines) {
+	const ids = new Set(routines.map((r) => r.id));
+	const out = {};
+	for (const [day, byId] of Object.entries(counts ?? {})) {
+		const kept = Object.fromEntries(Object.entries(byId).filter(([id]) => ids.has(id)));
+		if (Object.keys(kept).length) out[day] = kept;
+	}
+	return out;
+}
+
+/** The welcome note used to be stored in each account; it's built in now, so old copies go. */
+const isOldWelcome = (n) =>
+	String(n?.title ?? '').trim().toLowerCase() === 'welcome to your hub' &&
+	String(n?.body ?? '').trim().toLowerCase().startsWith('this is your space');
+
+function normalize(s) {
+	const d = defaultState();
+	if (!s || typeof s !== 'object') return d;
+	const { rev: _rev, focus: _focus, ...rest } = s; // the revision lives on the Hub; focus minutes are gone
+	return {
+		...d,
+		...rest,
+		settings: { ...d.settings, ...(s.settings ?? {}) },
+		routines: s.routines ?? [],
+		completions: s.completions ?? {},
+		counts: pruneCounts(s.counts, s.routines ?? []),
+		tasks: s.tasks ?? [],
+		journal: s.journal ?? {},
+		notes: (s.notes ?? []).filter((n) => !isOldWelcome(n)),
+		learn: upgradeLearn({ ...defaultLearn(), ...(s.learn ?? {}) })
+	};
+}
+
+export class Hub {
+	data = $state(defaultState());
+	/**
+	 * paused: another tab took over. stale: someone else saved first; reload to continue.
+	 * @type {'saved' | 'saving' | 'error' | 'paused' | 'stale'}
+	 */
+	status = $state('saved');
+	today = $state(todayKey());
+	/** @type {{ id: string, name: string, guest: boolean }} */
+	account = $state(/** @type {any} */ (null));
+	/** The server revision our data is based on. */
+	rev = 0;
+	/** @type {import('./server/presence.js').Person[]} Everyone else, in brief. */
+	people = $state([]);
+
+	#timer = 0;
+	#dirty = false;
+	/** @type {Promise<void> | null} */
+	#inflight = null;
+	/** What was last stored, so a save that would change nothing is skipped. */
+	#last = '';
+
+	constructor(initial, account, people = []) {
+		this.account = account;
+		this.people = people;
+		this.data = normalize(initial);
+		// The guest's name is fixed; a brand-new account starts out greeted by its name.
+		if (account?.guest || (!initial && account)) this.data.settings.name = account.name;
+		this.rev = initial?.rev ?? 0;
+		// Save straight away when there's nothing stored yet, or when loading cleaned
+		// something up (an old stored welcome note), so the server copy matches too.
+		this.isNew = !initial || !!initial.notes?.some(isOldWelcome);
+		if (!this.isNew && !account?.guest) this.#last = JSON.stringify(this.#saved());
+	}
+
+	/**
+	 * The accent in use. With "mood" it follows the latest mood up to today,
+	 * so a mood set today keeps colouring the days after it until the next one.
+	 */
+	get accent() {
+		const chosen = this.data.settings.accent;
+		return chosen === 'mood' ? this.moodAccent : chosen; // 'mood' is shown as dynamic
+	}
+	/** The accent your latest mood (up to today) maps to; sage before any mood. */
+	get moodAccent() {
+		const key = Object.keys(this.data.journal)
+			.filter((k) => k <= this.today && this.data.journal[k].mood != null)
+			.sort()
+			.pop();
+		return MOOD_ACCENT[key ? this.data.journal[key].mood : 4];
+	}
+
+	/** True once this tab may no longer save. */
+	get halted() {
+		return this.status === 'paused' || this.status === 'stale';
+	}
+
+	// ---------------- routines ----------------
+	/** The built-in starters, as they'd look today, in the current language. */
+	starters = $derived(
+		STARTER_ROUTINES.map((s) => ({ ...s, title: t(s.title), days: [...ALL_DAYS], createdAt: this.today }))
+	);
+	/** Your routines, or the starters while you have none. Read this, never data.routines. */
+	get routines() {
+		return this.data.routines.length ? this.data.routines : this.starters;
+	}
+	/** True while the list shows the starters: they look like placeholders until one is used. */
+	get placeholders() {
+		return !this.data.routines.length;
+	}
+	/** About to change a starter: from here on they're your own list, saved as they are now. */
+	#own() {
+		if (!this.data.routines.length) this.data.routines = this.starters.map((r) => ({ ...r, days: [...r.days] }));
+	}
+	routinesFor(key) {
+		const wd = weekday(key);
+		return this.routines.filter((r) => r.days.includes(wd) && r.createdAt <= key);
+	}
+	/** How many times a day a routine should happen. 1 = a plain checkbox. */
+	goalOf(id) {
+		return this.routines.find((r) => r.id === id)?.goal ?? 1;
+	}
+	/** Times a counted routine was done that day. */
+	count(id, key) {
+		return this.data.counts[key]?.[id] ?? 0;
+	}
+	setCount(id, key, n) {
+		this.#own();
+		n = Math.max(0, Math.min(99, Math.round(n)));
+		const day = (this.data.counts[key] ??= {});
+		if (n) day[id] = n;
+		else {
+			delete day[id];
+			if (!Object.keys(day).length) delete this.data.counts[key];
+		}
+	}
+	/** Add (or remove, with -1) one; returns the new count. */
+	bump(id, key, delta = 1) {
+		this.setCount(id, key, this.count(id, key) + delta);
+		return this.count(id, key);
+	}
+	isDone(id, key) {
+		const ticked = this.data.completions[key]?.includes(id) ?? false;
+		const goal = this.goalOf(id);
+		if (goal <= 1) return ticked || this.count(id, key) > 0;
+		// Days ticked before the routine had a goal still count as done.
+		const n = this.data.counts[key]?.[id];
+		return n === undefined ? ticked : n >= goal;
+	}
+	toggleRoutine(id, key) {
+		this.#own();
+		const list = this.data.completions[key] ?? [];
+		const i = list.indexOf(id);
+		if (i === -1) this.data.completions[key] = [...list, id];
+		else {
+			const next = list.filter((x) => x !== id);
+			if (next.length) this.data.completions[key] = next;
+			else delete this.data.completions[key];
+		}
+		return i === -1;
+	}
+	addRoutine(title, days = ALL_DAYS, key = this.today, goal = 1) {
+		const createdAt = key < this.today ? key : this.today;
+		const routine = { id: uid(), title: title.trim(), days: [...days].sort(), createdAt, ...(goal > 1 ? { goal } : {}) };
+		this.data.routines.push(routine);
+		return routine;
+	}
+	updateRoutine(id, patch) {
+		this.#own();
+		const r = this.data.routines.find((x) => x.id === id);
+		if (r) Object.assign(r, patch);
+	}
+	/** Returns an undo function. */
+	removeRoutine(id) {
+		this.#own();
+		const idx = this.data.routines.findIndex((x) => x.id === id);
+		if (idx === -1) return () => {};
+		const [removed] = this.data.routines.splice(idx, 1);
+		return () => this.data.routines.splice(idx, 0, removed);
+	}
+	moveRoutine(from, to) {
+		if (from === to) return;
+		this.#own();
+		const [r] = this.data.routines.splice(from, 1);
+		this.data.routines.splice(to, 0, r);
+	}
+	progress(key) {
+		const list = this.routinesFor(key);
+		const done = list.filter((r) => this.isDone(r.id, key)).length;
+		return { done, total: list.length, ratio: list.length ? done / list.length : 0 };
+	}
+	/** Consecutive scheduled days completed. Today only counts once it's ticked. */
+	streak(routine) {
+		let n = 0;
+		let key = this.today;
+		if (!this.isDone(routine.id, key)) key = addDays(key, -1);
+		for (let i = 0; i < 730 && key >= routine.createdAt; i++, key = addDays(key, -1)) {
+			if (!routine.days.includes(weekday(key))) continue;
+			if (this.isDone(routine.id, key)) n++;
+			else break;
+		}
+		return n;
+	}
+	/** Per-day status for the last `days` days, oldest first. */
+	history(routine, days = 35) {
+		return Array.from({ length: days }, (_, i) => {
+			const key = addDays(this.today, i - days + 1);
+			let s = 'off';
+			if (key < routine.createdAt) s = 'before';
+			else if (routine.days.includes(weekday(key))) s = this.isDone(routine.id, key) ? 'done' : key === this.today ? 'pending' : 'missed';
+			return { key, s };
+		});
+	}
+	completionRate(routine, days = 30) {
+		// Today counts once it's done; returns null while there's no history yet.
+		const h = this.history(routine, days).filter((d) => d.s === 'done' || d.s === 'missed');
+		return h.length ? h.filter((d) => d.s === 'done').length / h.length : null;
+	}
+
+	// ---------------- tasks (one-offs that carry over) ----------------
+	tasksFor(key) {
+		// Visible from the day it was added until (and including) the day it was finished.
+		return this.data.tasks.filter((t) => t.date <= key && (!t.done || t.doneOn >= key));
+	}
+	isTaskDone(t, key) {
+		return t.done && t.doneOn <= key;
+	}
+	addTask(title, key = this.today) {
+		const task = { id: uid(), title: title.trim(), date: key, done: false, doneOn: null };
+		this.data.tasks.push(task);
+		return task;
+	}
+	toggleTask(id, key) {
+		const t = this.data.tasks.find((x) => x.id === id);
+		if (!t) return false;
+		if (this.isTaskDone(t, key)) {
+			t.done = false;
+			t.doneOn = null;
+		} else {
+			t.done = true;
+			t.doneOn = key;
+		}
+		return t.done;
+	}
+	updateTask(id, patch) {
+		const t = this.data.tasks.find((x) => x.id === id);
+		if (t) Object.assign(t, patch);
+	}
+	removeTask(id) {
+		const idx = this.data.tasks.findIndex((x) => x.id === id);
+		if (idx === -1) return () => {};
+		const [removed] = this.data.tasks.splice(idx, 1);
+		return () => this.data.tasks.splice(idx, 0, removed);
+	}
+	carriedDays(t, key) {
+		return Math.max(0, diffDays(key, t.date));
+	}
+
+	// ---------------- journal ----------------
+	entry(key) {
+		return this.data.journal[key] ?? null;
+	}
+	setEntry(key, patch) {
+		const next = { mood: null, text: '', ...(this.data.journal[key] ?? {}), ...patch };
+		if (!next.text.trim() && next.mood == null) delete this.data.journal[key];
+		else this.data.journal[key] = next;
+	}
+	// ---------------- notes ----------------
+	addNote() {
+		const note = { id: uid(), title: '', body: '', pinned: false, updatedAt: Date.now() };
+		this.data.notes.unshift(note);
+		return note;
+	}
+	updateNote(id, patch) {
+		const n = this.data.notes.find((x) => x.id === id);
+		if (n) Object.assign(n, patch, { updatedAt: Date.now() });
+	}
+	removeNote(id) {
+		const idx = this.data.notes.findIndex((x) => x.id === id);
+		if (idx === -1) return () => {};
+		const [removed] = this.data.notes.splice(idx, 1);
+		return () => this.data.notes.splice(idx, 0, removed);
+	}
+
+	// ---------------- learning ----------------
+	/** First time an item is shown: it joins the review boxes, due tomorrow. */
+	meetItem(id) {
+		this.data.learn.items[id] ??= { b: 0, due: addDays(this.today, 1) };
+	}
+	/** A first-try answer moves an item up a box (and further out); a miss sends it back. */
+	gradeItem(id, ok, intervals) {
+		const r = (this.data.learn.items[id] ??= { b: 0, due: this.today });
+		r.b = ok ? Math.min(r.b + 1, intervals.length - 1) : 0;
+		r.due = addDays(this.today, ok ? intervals[r.b] : 0);
+	}
+	finishLesson(id) {
+		this.data.learn.done[id] ??= this.today;
+		this.#learnedToday();
+	}
+	passCheckpoint(unitId) {
+		this.data.learn.tests[unitId] ??= this.today;
+		this.#learnedToday();
+	}
+	finishPractice() {
+		this.#learnedToday();
+	}
+	#learnedToday() {
+		const d = this.data.learn.days;
+		d[this.today] = (d[this.today] ?? 0) + 1;
+	}
+	/** Days in a row with at least one session. Today counts once you've done one. */
+	get learnStreak() {
+		const d = this.data.learn.days;
+		let key = d[this.today] ? this.today : addDays(this.today, -1);
+		let n = 0;
+		while (d[key]) {
+			n++;
+			key = addDays(key, -1);
+		}
+		return n;
+	}
+
+	// ---------------- the others ----------------
+	async refreshPeople() {
+		if (this.account?.guest) return;
+		const res = await fetch(`/api/presence?today=${this.today}`).catch(() => null);
+		if (res?.ok) this.people = await res.json();
+	}
+
+	// ---------------- persistence ----------------
+	scheduleSave() {
+		if (this.halted) return;
+		this.#dirty = true;
+		this.status = 'saving';
+		clearTimeout(this.#timer);
+		this.#timer = setTimeout(() => this.flush(), 500);
+	}
+	/**
+	 * The guest account is shared, so nothing of it goes to the server: each visitor's
+	 * guest hub lives in their own browser and is still there after a reload.
+	 */
+	/** Guest only: forget everything in this browser and start fresh. */
+	clearLocal() {
+		if (!this.account?.guest) return;
+		localStorage.removeItem(GUEST_KEY);
+		this.#last = '';
+		this.data = normalize(null);
+		this.data.settings.name = this.account.name;
+	}
+
+	/**
+	 * Wipes this account's hub on the server (after checking the access code) and
+	 * starts fresh here. Returns an error message, or null when it's done.
+	 */
+	async clearAll(code) {
+		await this.flush(); // nothing half-saved may land after the wipe
+		if (this.halted) return 'This tab is out of date, reload first';
+		const res = await fetch('/api/clear', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ code })
+		}).catch(() => null);
+		if (!res) return 'Couldn’t reach the hub, try again';
+		if (!res.ok) return (await res.json().catch(() => ({}))).error ?? 'Something went wrong';
+		clearTimeout(this.#timer);
+		this.#dirty = false;
+		this.rev = 0; // the server has nothing now
+		this.#last = '';
+		this.data = normalize(null);
+		this.data.settings.name = this.account.name;
+		return null;
+	}
+
+	loadLocal() {
+		if (!this.account?.guest) return;
+		try {
+			const saved = JSON.parse(localStorage.getItem(GUEST_KEY) ?? 'null');
+			if (saved) this.data = normalize(saved);
+		} catch {}
+		this.data.settings.name = this.account.name;
+		this.#last = JSON.stringify(this.#saved());
+	}
+
+	/** Saves pending changes. One request at a time, so each builds on the last revision. */
+	async flush({ keepalive = false } = {}) {
+		if (this.account?.guest) {
+			if (!this.#dirty || this.halted) return;
+			clearTimeout(this.#timer);
+			this.#dirty = false;
+			const state = JSON.stringify(this.#saved());
+			if (state !== this.#last) localStorage.setItem(GUEST_KEY, (this.#last = state));
+			this.status = 'saved';
+			return;
+		}
+		while (this.#inflight) await this.#inflight;
+		if (!this.#dirty || this.halted) return;
+		clearTimeout(this.#timer);
+		this.#dirty = false;
+		this.#inflight = this.#put(keepalive);
+		try {
+			await this.#inflight;
+		} finally {
+			this.#inflight = null;
+		}
+	}
+	/** What gets stored: your own data, with settings left at their defaults left out. */
+	#saved() {
+		const s = $state.snapshot(this.data);
+		return { ...s, settings: ownSettings(s.settings) };
+	}
+	/** Another tab handed over newer data: take it, as long as we haven't changed anything. */
+	adopt(state, rev) {
+		if ((rev <= this.rev && !this.account?.guest) || this.#dirty) return;
+		this.data = normalize(state);
+		this.rev = rev;
+		this.#last = JSON.stringify(this.#saved()); // the other tab already stored this
+	}
+	async #put(keepalive) {
+		const state = JSON.stringify(this.#saved());
+		if (state === this.#last) {
+			// Nothing actually changed: no request, no new revision.
+			if (!this.#dirty) this.status = 'saved';
+			return;
+		}
+		try {
+			const res = await fetch('/api/state', {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: `{"state":${state},"rev":${JSON.stringify(this.rev)},"account":${JSON.stringify(this.account.id)}}`,
+				keepalive
+			});
+			if (res.status === 401) {
+				location.href = '/login';
+				return;
+			}
+			if (res.status === 409) {
+				this.status = 'stale';
+				return;
+			}
+			if (!res.ok) throw new Error(String(res.status));
+			this.rev = (await res.json()).rev;
+			this.#last = state;
+			if (!this.#dirty) this.status = 'saved';
+		} catch {
+			this.#dirty = true;
+			this.status = 'error';
+			this.#timer = setTimeout(() => this.flush(), 4000);
+		}
+	}
+}
+
+const KEY = Symbol('hub');
+const GUEST_KEY = 'hub-guest-data';
+/** @param {Hub} hub */
+export const setHub = (hub) => setContext(KEY, hub);
+/** @returns {Hub} */
+export const getHub = () => getContext(KEY);

@@ -1,0 +1,415 @@
+<script>
+	import { onMount, tick } from 'svelte';
+	import { getHub } from '#lib/hub.svelte.js';
+	import Icon from '#lib/components/Icon.svelte';
+	import LessonPlayer from '#lib/components/LessonPlayer.svelte';
+	import { tone, about } from '#lib/components/People.svelte';
+	import { UNITS, LESSON, UNIT, PATH, ITEMS } from '#lib/learn/course.js';
+	import { lessonSteps, testSteps, practiceSteps, dueItems, currentIndex, stepState } from '#lib/learn/engine.js';
+	import { t, plural } from '#lib/i18n.svelte.js';
+
+	const hub = getHub();
+	const learn = $derived(hub.data.learn);
+
+	const cur = $derived(currentIndex(learn));
+	const lessonsDone = $derived(Object.keys(learn.done).filter((id) => LESSON[id]).length);
+	const lessonsAll = UNITS.reduce((n, u) => n + u.lessons.length, 0);
+	const wordsMet = $derived(Object.keys(learn.items).filter((id) => ITEMS.some((i) => i.id === id)).length);
+	const due = $derived(dueItems(learn, hub.today).length);
+
+	/** @type {null | { key: number, mode: 'lesson' | 'test' | 'practice', title: string, tip?: string, steps: any[], finish: (r: any) => void, next?: number }} */
+	let session = $state(null);
+	let sessionKey = 0;
+
+	const pathIndex = (kind, id) => PATH.findIndex((n) => n.kind === kind && n.id === id);
+	const nodeState = (i) => stepState(learn, i, cur);
+
+	/** What the two levels mean, said once where each begins (CEFR, the European scale). */
+	const LEVELS = {
+		A1: { name: 'Beginner', about: 'Say who you are, count, order, find your way and read signs, in short set phrases' },
+		A2: { name: 'Elementary', about: 'Talk about your day, yesterday and tomorrow, and get through shops, trips and the doctor' }
+	};
+
+	function startLesson(id) {
+		const lesson = LESSON[id];
+		const i = pathIndex('lesson', id);
+		session = {
+			key: ++sessionKey,
+			mode: 'lesson',
+			title: t(lesson.title),
+			tip: learn.done[id] ? '' : lesson.tip,
+			steps: lessonSteps(id, learn, hub.today),
+			finish: () => hub.finishLesson(id),
+			next: i + 1
+		};
+	}
+
+	function startTest(unitId) {
+		session = {
+			key: ++sessionKey,
+			mode: 'test',
+			title: t('Checkpoint: {unit}', { unit: t(UNIT[unitId].en) }),
+			tip: learn.tests[unitId] ? '' : 'Ten questions from this unit, no new words. Get 8 right to move on.',
+			steps: testSteps(unitId),
+			finish: (r) => r.passed && hub.passCheckpoint(unitId),
+			next: pathIndex('test', unitId) + 1
+		};
+	}
+
+	function startPractice() {
+		session = { key: ++sessionKey, mode: 'practice', title: t('Practice'), steps: practiceSteps(learn, hub.today), finish: () => hub.finishPractice() };
+	}
+
+	function open(i) {
+		const node = PATH[i];
+		if (!node) return (session = null);
+		if (node.kind === 'lesson') startLesson(node.id);
+		else startTest(node.id);
+	}
+
+	async function leave() {
+		session = null;
+		await tick();
+		scrollToCurrent();
+	}
+
+	function scrollToCurrent() {
+		document.querySelector('.node.current')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	}
+	onMount(() => {
+		if (cur > 0) requestAnimationFrame(scrollToCurrent);
+	});
+
+	const preview = (lesson) => lesson.items.slice(0, 3).map((i) => i.sr).join(', ');
+	/** The others on the path: who is working on which lesson right now. */
+	const here = (id) => hub.people.filter((p) => p.lesson === id && p.lessons > 0);
+
+	/** Every step of a unit in order, its lessons then its checkpoint, with where you stand on it. */
+	const stepsOf = (u) =>
+		[...u.lessons.map((l) => ({ kind: 'lesson', id: l.id, title: t(l.title) })), { kind: 'test', id: u.id, title: t('Checkpoint') }].map((n) => ({
+			...n,
+			state: nodeState(pathIndex(n.kind, n.id))
+		}));
+	const unitState = (u) => {
+		const states = stepsOf(u).map((n) => n.state);
+		return states.every((x) => x === 'done' || x === 'new') ? 'done' : states.includes('current') ? 'current' : 'locked';
+	};
+	const run = (n) => (n.kind === 'lesson' ? startLesson(n.id) : startTest(n.id));
+
+	const kicker = $derived(
+		cur >= PATH.length
+			? t('You’ve finished the course')
+			: hub.learnStreak >= 2
+				? t('{n} {days} in a row', { n: hub.learnStreak, days: plural(hub.learnStreak, 'day', 'days') })
+				: t('A little every day')
+	);
+	const summary = $derived(
+		t('{done} of {all} lessons, {words} {wordsWord}', { done: lessonsDone, all: lessonsAll, words: wordsMet, wordsWord: plural(wordsMet, 'word', 'words') })
+	);
+	const studiedToday = $derived(hub.people.filter((p) => p.learnedToday).map((p) => p.name));
+</script>
+
+<svelte:head><title>{t('Learn')}</title></svelte:head>
+
+{#if session}
+	{#key session.key}
+		<LessonPlayer
+			steps={session.steps}
+			mode={session.mode}
+			title={session.title}
+			tip={session.tip}
+			oncomplete={(r) => session?.finish(r)}
+			onexit={leave}
+			onnext={session.next !== undefined && session.next < PATH.length ? () => open(/** @type {number} */ (session?.next)) : undefined}
+		/>
+	{/key}
+{:else}
+	<header class="hero">
+		<p class="kicker">{kicker}</p>
+		<h1 class="headline">{t('Serbian')}</h1>
+		<div class="hero-bar">
+			{#if wordsMet >= 4}
+				<button class="btn btn-soft" onclick={startPractice}>
+					<Icon name="reset" />{t('Practice')}{#if due}<span class="count">{due}</span>{/if}
+				</button>
+			{/if}
+			<p class="hero-note tabular">{summary}</p>
+			{#if studiedToday.length}<p class="hero-note">{t('{names} studied today', { names: studiedToday.join(', ') })}</p>{/if}
+		</div>
+	</header>
+
+	<!-- One path, top to bottom: what you've done fades above, what's next waits below. -->
+	<ol class="path">
+		{#each UNITS as u, ui (u.id)}
+			{#if ui === 0 || UNITS[ui - 1].level !== u.level}
+				{@const lv = LEVELS[u.level]}
+				<li class="level">
+					<h2 class="level-name"><span class="level-code keep">{u.level}</span>{t(lv?.name ?? '')}</h2>
+					{#if lv}<p class="level-about">{t(lv.about)}</p>{/if}
+				</li>
+			{/if}
+			<li class="unit" class:past={unitState(u) === 'done'} class:ahead={unitState(u) === 'locked'}>
+				<h2 class="section-title"><span class="keep">{u.sr}</span> <span class="en">{t(u.en)}</span></h2>
+				<p class="section-sub">{t(u.about)}</p>
+			</li>
+			{#each stepsOf(u) as n (n.kind + n.id)}
+				{#if n.state === 'current'}
+					<li class="node current">
+						<span class="mark" aria-hidden="true"></span>
+						<div class="focus">
+							<h3 class="focus-title">{n.title}</h3>
+							{#if n.kind === 'lesson'}<p class="preview keep">{preview(LESSON[n.id])}</p>{/if}
+							<div class="focus-bar">
+								<button class="btn btn-primary" onclick={() => run(n)}>
+									{lessonsDone || learn.tests[UNITS[0].id] ? t('Continue') : t('Start')}
+								</button>
+								{#each here(n.id) as p (p.name)}
+									<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
+								{/each}
+							</div>
+						</div>
+					</li>
+				{:else}
+					<li>
+						<button class="row node {n.state}" disabled={n.state === 'locked'} onclick={() => run(n)}>
+							<span class="mark"><Icon name={n.state === 'done' ? 'check' : n.state === 'new' ? 'plus' : n.kind === 'test' ? 'flag' : 'lock'} /></span>
+							<span class="row-title">{n.title}</span>
+							{#each n.kind === 'lesson' ? here(n.id) : [] as p (p.name)}
+								<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
+							{/each}
+							{#if n.state === 'done'}<span class="again on-hover">{n.kind === 'test' ? t('Retake') : t('Redo')}</span>{/if}
+							<!-- Added to the course after you'd passed this point: open whenever you like. -->
+							{#if n.state === 'new'}<span class="chip new">{t('New')}</span>{/if}
+						</button>
+					</li>
+				{/if}
+			{/each}
+		{/each}
+		<!-- Where the path stops for now: it trails off instead of ending. -->
+		<li class="to-come">
+			<span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>
+			<div>
+				<p class="level-name"><span class="level-code keep">B1</span>{t('To be continued')}</p>
+				<p class="level-about">{t('New lessons will show up here as they’re written')}</p>
+			</div>
+		</li>
+	</ol>
+{/if}
+
+<style>
+	.path {
+		position: relative;
+		max-width: 720px;
+	}
+	/* The thread the path hangs on, through the middle of every mark. */
+	.path::before {
+		content: '';
+		position: absolute;
+		left: 17px;
+		top: var(--space-4);
+		bottom: var(--space-4);
+		width: 2px;
+		border-radius: 1px;
+		background: var(--c-surface-hover);
+		/* Comes out of nothing and trails off, rather than starting and stopping on a hard edge. */
+		mask-image: linear-gradient(to bottom, transparent, #000 120px, #000 calc(100% - 160px), transparent);
+	}
+	.unit {
+		position: relative;
+		padding: var(--space-16) 0 var(--space-4) 52px;
+		transition: opacity var(--dur-base) var(--ease-out);
+	}
+	li:first-child.unit {
+		padding-top: 0;
+	}
+	/* Where a level begins: its code, its name, and one line of what it gets you. */
+	.level {
+		position: relative;
+		padding: var(--space-20) 0 0 52px;
+	}
+	li:first-child.level {
+		padding-top: 0;
+	}
+	.level + .unit {
+		padding-top: var(--space-8);
+	}
+	/* A level, and the end of the path: a small code pill, its name, one line under it. */
+	.level-name {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		font-size: var(--text-sm);
+		font-weight: var(--weight-semibold);
+		letter-spacing: var(--track-lg);
+		color: var(--c-text-2);
+	}
+	.level-code {
+		display: inline-grid;
+		place-items: center;
+		height: 28px;
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-full);
+		background: var(--c-accent-soft);
+		color: var(--c-accent);
+	}
+	.level-about {
+		max-width: 52ch;
+		margin-top: var(--space-2);
+		color: var(--c-text-3);
+		line-height: var(--leading-snug);
+	}
+	/* The end of the path for now: three dots on the thread, and a quiet line. */
+	.to-come {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-4);
+		padding-top: var(--space-20);
+	}
+	.to-come .mark {
+		height: 28px; /* centred on the pill's line */
+	}
+	.to-come .mark {
+		display: flex;
+		align-items: center;
+		justify-content: center; /* on the thread, like every other mark */
+		gap: 3px;
+	}
+	.to-come .mark span {
+		width: 4px;
+		height: 4px;
+		border-radius: 50%;
+		background: var(--c-text-3);
+	}
+	/* A lesson added after you'd passed this point: bright, so it's not missed. */
+	.node.new .mark {
+		color: var(--c-accent);
+	}
+	.chip.new {
+		background: var(--c-accent-soft);
+		color: var(--c-accent);
+	}
+	.en {
+		color: var(--c-text-2);
+		font-weight: var(--weight-regular);
+	}
+	/* Behind you and ahead of you: quiet. Hover brings the past back to read. */
+	.unit.past .section-title,
+	.unit.past .en,
+	.unit.past .section-sub,
+	.node.done .row-title {
+		color: var(--c-text-3);
+	}
+	.unit.ahead .section-title,
+	.unit.ahead .en {
+		color: var(--c-text-2);
+	}
+	.node.done:hover .row-title,
+	.node.done:focus-visible .row-title {
+		color: var(--c-text);
+	}
+	.node {
+		position: relative;
+		font-size: var(--text-lg);
+		transition: background-color var(--dur-fast) var(--ease-out);
+	}
+	.node.locked .row-title,
+	.node.locked .mark {
+		color: color-mix(in srgb, var(--c-text-3) 70%, var(--c-bg));
+	}
+	.mark {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		background: var(--c-bg); /* covers the thread behind it */
+		transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+		color: var(--c-text-3);
+	}
+	.node.done .mark {
+		color: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg));
+	}
+	.row.node:not(:disabled):hover .mark {
+		background: var(--c-surface-hover);
+	}
+	.node.done:hover .mark {
+		color: var(--c-accent);
+	}
+	.again {
+		font-size: var(--text-md);
+		color: var(--c-text-2);
+	}
+
+	/* Where you are: the one big thing on the path. */
+	.node.current {
+		display: flex;
+		gap: var(--space-4);
+		padding: var(--space-6) 0 var(--space-8);
+	}
+	/* You are here: a lit dot on the thread, breathing slowly. */
+	.node.current .mark {
+		margin-top: 4px; /* centred on the title's first line */
+	}
+	.node.current .mark::before {
+		content: '';
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: var(--c-accent);
+		box-shadow: 0 0 0 6px var(--c-accent-soft);
+		animation: here 2.8s var(--ease-out) infinite;
+	}
+	@keyframes here {
+		0%, 100% { box-shadow: 0 0 0 5px var(--c-accent-soft); }
+		50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--c-accent-soft) 40%, transparent); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.node.current .mark::before {
+			animation: none;
+		}
+	}
+	.focus {
+		min-width: 0;
+	}
+	.focus-title {
+		font-size: var(--text-2xl);
+		font-weight: var(--weight-semibold);
+		letter-spacing: var(--track-2xl);
+		line-height: var(--leading-snug);
+	}
+	.preview {
+		margin-top: var(--space-1);
+		font-size: var(--text-lg);
+		color: var(--c-text-3);
+	}
+	.focus-bar {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-4);
+		margin-top: var(--space-6);
+	}
+
+	/* Someone else on this lesson: their name and the colour of their day. */
+	.mate {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
+		/* Same as the people in the top bar: the name takes their colour, a little softer than the dot. */
+		color: color-mix(in srgb, var(--c-accent) 75%, var(--c-text-3));
+	}
+	@container page (max-width: 480px) {
+		.focus-title {
+			font-size: var(--text-xl);
+		}
+	}
+	.mate-dot {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--c-accent);
+	}
+</style>

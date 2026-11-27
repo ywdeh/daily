@@ -1,0 +1,160 @@
+/* ==========================================================================
+   Design tokens. Components use these; nothing hard-codes colour, space,
+   type or motion. Neutral near-black base, one soft accent, film grain.
+   ========================================================================== */
+
+:root {
+	/* ---- Type: one family with Latin and Cyrillic ---- */
+	--font: 'Commissioner Variable', 'Segoe UI', system-ui, sans-serif;
+
+	--text-xs: 0.75rem; /* 12: keycaps, tiny counts */
+	--text-sm: 0.875rem; /* 14: hints, tooltips */
+	--text-md: 1rem; /* 16: body, buttons */
+	--text-lg: 1.25rem; /* 20: rows, fields */
+	--text-xl: 1.625rem; /* 26: section titles, kickers */
+	--text-2xl: 2.25rem; /* 36: lesson prompts */
+	--text-3xl: clamp(2.75rem, 1.6rem + 3.6vw, 5rem); /* page titles */
+
+	/* Tracking tightens as type grows. */
+	--track-lg: -0.015em;
+	--track-xl: -0.025em;
+	--track-2xl: -0.03em;
+	--track-3xl: -0.045em;
+
+	--leading-tight: 1.05;
+	--leading-snug: 1.25;
+	--leading-normal: 1.5;
+	--leading-loose: 1.65;
+
+	--weight-regular: 400;
+	--weight-medium: 500;
+	--weight-semibold: 600;
+	--weight-bold: 700;
+
+	/* ---- Space (4px base) ---- */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-10: 40px;
+	--space-12: 48px;
+	--space-16: 64px;
+	--space-20: 80px;
+	--space-24: 96px;
+
+	/* ---- Sizes: three control heights for everything you can press ---- */
+	--control-sm: 36px; /* small buttons, segmented options */
+	--control: 44px; /* icon buttons, nav, tiles */
+	--control-lg: 52px; /* fields, main actions, add rows */
+	--row: 64px; /* list rows */
+
+	/* ---- Radius by hierarchy ---- */
+	--radius-xs: 6px; /* keycaps, tiny cells */
+	--radius-sm: 10px; /* small cells */
+	--radius-md: 14px; /* cards, answer options */
+	--radius-lg: 22px; /* the one raised panel */
+	--radius-full: 999px; /* pills: buttons, fields, chips */
+
+	/* ---- Motion ---- */
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+	--dur-fast: 140ms;
+	--dur-base: 220ms;
+	--dur-slow: 360ms;
+
+	/* ---- Layout ---- */
+	--content-max: 1240px;
+
+	/* ---- Colour: night (default). Neutrals carry no accent. ---- */
+	--c-bg: #0f0f10;
+	--c-surface: #1a1a1c;
+	--c-surface-hover: #242427;
+	--c-line: #34343a; /* dividers, empty dots */
+	--c-text: #f4f4f5;
+	--c-text-2: #a1a1aa;
+	--c-text-3: #71717a;
+
+	--c-petal: #d4ad8a; /* streaks, carried-over work */
+	--c-petal-soft: rgb(212 173 138 / 0.13);
+	--c-danger: #e0907e;
+	--c-danger-soft: rgb(224 144 126 / 0.12);
+
+	--heat-0: #1f1f22;
+	--shadow-pop: 0 24px 64px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
+	--grain-opacity: 0.02;
+
+	color-scheme: dark;
+}
+
+/* ---- Colour: day (neutral zinc paper) ---- */
+:root[data-theme='light'] {
+	--c-bg: #f4f4f5;
+	--c-surface: #fbfbfb;
+	--c-surface-hover: #e8e8eb;
+	--c-line: #c4c4ca;
+	--c-text: #18181b;
+	--c-text-2: #52525b;
+	--c-text-3: #85858e;
+
+	--c-petal: #9a6a43;
+	--c-petal-soft: rgb(154 106 67 / 0.12);
+	--c-danger: #a8432f;
+	--c-danger-soft: rgb(168 67 47 / 0.1);
+
+	--heat-0: #e2e2e5;
+	--shadow-pop: 0 24px 64px rgb(24 24 27 / 0.16), 0 2px 8px rgb(24 24 27 / 0.08);
+	--grain-opacity: 0.035;
+
+	color-scheme: light;
+}
+
+/* ---- Accent ----
+   Worked out on every element that carries data-accent, not just the page, so a mood
+   day, a swatch or someone else's dot can each wear its own colour with var(--c-accent). */
+:root,
+[data-accent] {
+	--acc: var(--acc-d);
+	--c-accent: rgb(var(--acc));
+	--c-accent-hover: color-mix(in srgb, rgb(var(--acc)) 80%, white);
+	--c-accent-soft: rgb(var(--acc) / 0.14);
+	--c-accent-line: rgb(var(--acc) / 0.32);
+	--c-on-accent: color-mix(in srgb, rgb(var(--acc)) 14%, #0c0e0b);
+	--heat-1: color-mix(in srgb, rgb(var(--acc)) 22%, var(--c-bg));
+	--heat-2: color-mix(in srgb, rgb(var(--acc)) 50%, var(--c-bg));
+}
+/* Day: the accent darkens for contrast on paper. */
+:root[data-theme='light'],
+[data-theme='light'] [data-accent] {
+	--acc: var(--acc-l);
+	--c-accent-hover: color-mix(in srgb, rgb(var(--acc)) 82%, black);
+	--c-accent-soft: rgb(var(--acc) / 0.12);
+	--c-accent-line: rgb(var(--acc) / 0.35);
+	--c-on-accent: #f3f5ef;
+}
+
+/* Channels per accent: night (-d) and day (-l). */
+:root,
+[data-accent='sage'] { --acc-d: 169 196 154; --acc-l: 79 107 66; }
+[data-accent='lichen'] { --acc-d: 150 190 184; --acc-l: 52 105 98; }
+[data-accent='petal'] { --acc-d: 216 167 160; --acc-l: 150 78 70; }
+[data-accent='wheat'] { --acc-d: 214 192 142; --acc-l: 128 98 34; }
+[data-accent='iris'] { --acc-d: 179 167 209; --acc-l: 92 78 150; }
+/* The mood scale, rough → perfect: ember, amber, wheat, sage, sky. Sick is plum, off to the side. */
+[data-accent='ember'] { --acc-d: 226 132 120; --acc-l: 164 56 46; }
+[data-accent='amber'] { --acc-d: 228 166 110; --acc-l: 150 86 28; }
+[data-accent='sky'] { --acc-d: 150 200 232; --acc-l: 38 110 158; }
+[data-accent='plum'] { --acc-d: 192 146 226; --acc-l: 112 58 156; }
+/* No colour: someone who hasn't said how their day is. */
+[data-accent='none'] { --acc-d: 113 113 122; --acc-l: 133 133 142; }
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--dur-fast: 0ms;
+		--dur-base: 0ms;
+		--dur-slow: 0ms;
+	}
+}
