@@ -1,5 +1,5 @@
 <script module>
-	import { t, plural } from '#lib/i18n.svelte.js';
+	import { t, plural, ago } from '#lib/i18n.svelte.js';
 	import { LESSON } from '#lib/learn/course.js';
 	import { moodLabel } from './MoodPicker.svelte';
 	import { MOOD_ACCENT } from '#lib/hub.svelte.js';
@@ -7,13 +7,17 @@
 	/** The colour someone wears: today's mood, or plain grey before they've said. */
 	export const tone = (p) => (p.mood ? MOOD_ACCENT[p.mood] : 'none');
 
-	/** One line about someone: how their day is, and their Serbian. */
+	/** One line about someone: when they were here, how their day is, and their Serbian. */
 	export function about(p) {
-		const parts = [p.mood ? t('Feeling {mood} today', { mood: moodLabel(p.mood).toLowerCase() }) : t('No mood yet today')];
+		const parts = [];
+		if (p.active) parts.push(t('Here now'));
+		else if (p.seen) parts.push(t('Seen {ago}', { ago: ago(p.seen) }));
+		parts.push(p.mood ? t('Feeling {mood} today', { mood: moodLabel(p.mood).toLowerCase() }) : t('No mood yet today'));
 		if (p.streak >= 2) parts.push(t('{n} {days} of Serbian in a row', { n: p.streak, days: plural(p.streak, 'day', 'days') }));
 		else if (p.learnedToday) parts.push(t('Learned Serbian today'));
 		else if (p.lesson && p.lessons) parts.push(t('Learning: {lesson}', { lesson: t(LESSON[p.lesson]?.title ?? '') }));
-		return parts.join(', ');
+		// One sentence: only its first part starts with a capital.
+		return parts.map((s, i) => (i ? s[0].toLowerCase() + s.slice(1) : s)).join(', ');
 	}
 </script>
 

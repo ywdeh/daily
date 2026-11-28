@@ -245,6 +245,8 @@ export const RU = {
 	"Words are said out loud": "Слова произносятся вслух",
 	"Words are not said out loud": "Слова не произносятся",
 	"Feeling {mood} today": "Сегодня: {mood}",
+	"Here now": "Сейчас в сети",
+	"Seen {ago}": "В сети {ago}",
 	"No mood yet today": "Настроение ещё не отмечено",
 	"{n} {days} of Serbian in a row": "Сербский {n} {days} подряд",
 	"Learned Serbian today": "Сегодня занимался сербским",

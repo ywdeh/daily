@@ -397,7 +397,6 @@ export class Hub {
 
 	// ---------------- the others ----------------
 	async refreshPeople() {
-		if (this.account?.guest) return;
 		const res = await fetch(`/api/presence?today=${this.today}`).catch(() => null);
 		if (res?.ok) this.people = await res.json();
 	}

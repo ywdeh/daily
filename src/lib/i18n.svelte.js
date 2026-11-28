@@ -43,5 +43,21 @@ export function plural(n, one, many) {
 	return a > 10 && a < 20 ? forms[2] : b === 1 ? forms[0] : b >= 2 && b <= 4 ? forms[1] : forms[2];
 }
 
+/**
+ * How long ago a moment was: "just now", "30m ago", "1h ago", "2d ago" (in Russian in
+ * full: "30 минут назад").
+ * @param {number} then  ms
+ * @param {number} [now] ms
+ */
+export function ago(then, now = Date.now()) {
+	const m = Math.max(0, Math.floor((now - then) / 60_000));
+	const h = Math.floor(m / 60);
+	const d = Math.floor(h / 24);
+	if (m < 1) return t('just now');
+	if (m < 60) return t('{n}m ago', { n: m, unit: plural(m, 'minute', 'minutes') });
+	if (h < 24) return t('{n}h ago', { n: h, unit: plural(h, 'hour', 'hours') });
+	return t('{n}d ago', { n: d, unit: plural(d, 'day', 'days') });
+}
+
 /** The locale for dates. */
 export const locale = () => (i18n.lang === 'ru' ? 'ru-RU' : 'en-US');

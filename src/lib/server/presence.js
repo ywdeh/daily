@@ -1,5 +1,5 @@
 // What the others share with you: only a glance, never their tasks or notes.
-import { getStates, isGuest, othersThan } from './store.js';
+import { getStates, othersThan } from './store.js';
 import { PATH } from '#lib/learn/course.js';
 import { currentIndex } from '#lib/learn/engine.js';
 import { upgradeLearn } from '#lib/learn/progress.js';
@@ -8,12 +8,14 @@ import { addDays, todayKey } from '#lib/dates.js';
 const ACTIVE_MS = 5 * 60_000;
 
 /**
- * @typedef {{ name: string, mood: number | null, active: boolean, learnedToday: boolean,
+ * @typedef {{ name: string, mood: number | null, active: boolean, seen: number | null, learnedToday: boolean,
  *   lessons: number, lesson: string | null, unit: string | null, streak: number }} Person
  * @returns {Promise<Person[]>}
  */
 export async function presence(me, today) {
-	if (!me || isGuest(me)) return []; // the guest sees no one, and no one sees it
+	// The guest sees everyone, but no one sees it: it has no account row, so it's never
+	// among the others.
+	if (!me) return [];
 	const day = /^\d{4}-\d{2}-\d{2}$/.test(today ?? '') ? today : todayKey();
 	const others = await othersThan(me);
 	const states = await getStates(others.map((o) => o.id));
@@ -29,6 +31,8 @@ export async function presence(me, today) {
 				name,
 				mood: s?.journal?.[day]?.mood ?? null,
 				active: Date.now() - lastSeen < ACTIVE_MS,
+				seen: lastSeen || null, // when they were last here (ms), or never
+
 				learnedToday: !!learn.days?.[day],
 				lessons: Object.keys(learn.done ?? {}).length,
 				lesson: node?.kind === 'lesson' ? node.id : null,
