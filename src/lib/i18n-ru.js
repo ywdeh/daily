@@ -153,7 +153,6 @@ export const RU = {
 	Wheat: 'Пшеница',
 	Iris: 'Ирис',
 	Account: 'Аккаунт',
-	'Signed in as': 'Вы вошли как',
 	'Everything stays in this browser only': 'Всё хранится только в этом браузере',
 	'Hold to sign out': 'Удерживайте, чтобы выйти',
 	'Access code': 'Код доступа',

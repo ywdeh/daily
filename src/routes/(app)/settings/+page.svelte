@@ -162,19 +162,15 @@
 						onsubmit={saveName}
 						oncancel={closeRename}
 					/>
-				{:else if !guest}
-					<HoldButton icon="edit" label={t('Hold to change name')} onhold={(w) => (rename = { ...rename, open: true, width: w })} />
+				{:else}
+					{#if !guest}
+						<HoldButton icon="edit" label={t('Hold to change name')} onhold={(w) => (rename = { ...rename, open: true, width: w })} />
+					{/if}
+					<!-- Who you are and leaving as them, together: your name is shown only here. -->
+					<form method="POST" action="/logout" bind:this={signOutForm} onsubmit={(e) => e.preventDefault()}>
+						<HoldButton icon="logout" label={t('Hold to sign out')} onhold={signOut} />
+					</form>
 				{/if}
-			</div>
-		</div>
-
-		<div class="field">
-			<span class="field-name">{t('Account')}</span>
-			<div class="field-value">
-				<span class="value">{t('Signed in as')} <strong class="keep">{hub.account.name}</strong></span>
-				<form method="POST" action="/logout" bind:this={signOutForm} onsubmit={(e) => e.preventDefault()}>
-					<HoldButton icon="logout" label={t('Hold to sign out')} onhold={signOut} />
-				</form>
 			</div>
 		</div>
 
@@ -310,9 +306,6 @@
 	.value {
 		margin-right: var(--space-3);
 		font-size: var(--text-lg);
-	}
-	.value strong {
-		font-weight: var(--weight-semibold);
 	}
 	.code {
 		width: 220px;
