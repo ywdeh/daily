@@ -130,7 +130,7 @@
 		if (feedback || !built.length) return;
 		const r = check(built.join(' '), step.item);
 		// Built from tiles, only an exact sentence counts.
-		grade(r.result === 'close' ? 'wrong' : r.result, r.result === 'close' ? r.answer : r.answer);
+		grade(r.result === 'close' ? 'wrong' : r.result, r.answer);
 	}
 	function placeTile(i) {
 		if (feedback || usedTiles.includes(i)) return;
@@ -294,9 +294,9 @@
 	</button>
 {/snippet}
 
-<!-- A Serbian phrase whose words each show what they mean on their own when hovered. -->
+<!-- A Serbian phrase whose words each show what they mean on their own when hovered (or tapped). -->
 {#snippet phrase(/** @type {string} */ text, /** @type {string} */ id)}
-	{#each glossed(text, id, i18n.lang) as p}{#if p.tip}<span class="w" data-tip={p.tip}>{p.text}</span>{:else}{p.text}{/if}{/each}
+	{#each glossed(text, id, i18n.lang) as p}{#if p.tip}<span class="w" data-tip={p.tip} data-tip-tap>{p.text}</span>{:else}{p.text}{/if}{/each}
 {/snippet}
 
 <div class="player">
@@ -364,7 +364,8 @@
 					<p class="ask">{step.kind === 'pick' ? (step.item.read ? t('How do you read this?') : t('What does this mean?')) : t('How do you say this?')}</p>
 					{#if step.kind === 'pick'}
 						<div class="say">
-							<p class="prompt copy keep">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
+							<!-- A checkpoint gives no hints: its words show their meanings only once it's answered. -->
+							<p class="prompt copy keep">{#if step.item.read}{big(step.item)}{:else if testing}{step.item.sr}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
 							{@render speaker(step.item.sr)}
 						</div>
 					{:else}
@@ -538,12 +539,20 @@
 		font-size: var(--text-3xl);
 		line-height: var(--leading-tight);
 	}
-	/* A word with its own meaning: plain until hovered, then lit while its meaning shows. */
+	/*
+	 * A word with its own meaning: a faint dotted line under it says there's more to see,
+	 * and it lights up while its meaning shows.
+	 */
 	.w {
-		transition: color var(--dur-fast) var(--ease-out);
+		cursor: help;
+		text-decoration: underline dotted color-mix(in srgb, currentColor 30%, transparent);
+		text-decoration-thickness: max(2px, 0.06em);
+		text-underline-offset: 0.18em;
+		transition: color var(--dur-fast) var(--ease-out), text-decoration-color var(--dur-fast) var(--ease-out);
 	}
 	.w:hover {
 		color: var(--c-accent);
+		text-decoration-color: currentColor;
 	}
 	.say {
 		display: flex;
@@ -807,6 +816,12 @@
 		.feedback {
 			flex-direction: column;
 			align-items: stretch;
+		}
+	}
+	/* On a phone the progress bar needs the room more than the lesson's name does. */
+	@container page (max-width: 480px) {
+		.what {
+			display: none;
 		}
 	}
 </style>

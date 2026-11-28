@@ -299,8 +299,6 @@
 	}
 	.to-come .mark {
 		height: 28px; /* centred on the pill's line */
-	}
-	.to-come .mark {
 		display: flex;
 		align-items: center;
 		justify-content: center; /* on the thread, like every other mark */
@@ -347,7 +345,10 @@
 		font-size: var(--text-lg);
 		transition: background-color var(--dur-fast) var(--ease-out);
 	}
-	.node.locked .row-title,
+	/* Not open yet: quiet, but still easy to read, so you can see what's coming. */
+	.node.locked .row-title {
+		color: var(--c-text-3);
+	}
 	.node.locked .mark {
 		color: color-mix(in srgb, var(--c-text-3) 70%, var(--c-bg));
 	}

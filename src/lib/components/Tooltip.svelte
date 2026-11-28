@@ -4,6 +4,8 @@
 	//   <button data-tip="Previous day" data-key="[">
 	// It shows after a short pause on hover, right away on keyboard focus, and right
 	// away again while you move from one tipped thing to the next.
+	// Touch has no hover: an element with data-tip-tap shows its tip when tapped instead
+	// (a lesson's words), until the next tap or scroll.
 	import { onMount } from 'svelte';
 
 	let tip = $state(null); // { text, key, x, y, below }
@@ -57,9 +59,16 @@
 		// focusout also fires while Svelte removes a focused node mid-render, where
 		// state can't change, so hide just after.
 		const blur = (e) => find(e) === target && queueMicrotask(hide);
-		const leave = (e) => !e.relatedTarget && hide();
+		// A finger lifting counts as leaving: a tapped tip stays until the next tap instead.
+		const leave = (e) => e.pointerType !== 'touch' && !e.relatedTarget && hide();
+		const tap = (e) => {
+			if (e.pointerType !== 'touch') return;
+			const t = find(e);
+			if (t && t.dataset.tip && 'tipTap' in t.dataset) show(t, true);
+		};
 
 		document.addEventListener('pointerover', over);
+		document.addEventListener('pointerup', tap);
 		document.addEventListener('pointerdown', hide, true);
 		document.addEventListener('focusin', focus);
 		document.addEventListener('focusout', blur);
@@ -70,6 +79,7 @@
 		return () => {
 			clearTimeout(timer);
 			document.removeEventListener('pointerover', over);
+			document.removeEventListener('pointerup', tap);
 			document.removeEventListener('pointerdown', hide, true);
 			document.removeEventListener('focusin', focus);
 			document.removeEventListener('focusout', blur);

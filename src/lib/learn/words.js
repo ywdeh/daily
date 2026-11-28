@@ -2,7 +2,8 @@
 // when you hover a word of a phrase in a lesson. [english, russian]
 // A word that means something else in one phrase gets it under SENSE, by the phrase's id
 // (its Serbian, lowercase, without punctuation).
-// A word with no entry is shown without a meaning, so add one with every new phrase.
+// A word with no entry is shown without a meaning, so add one with every new phrase,
+// and for the words of its other forms (alt) too: the answer you gave is the one shown.
 
 /** @type {Record<string, [string, string]>} */
 export const WORDS = {
@@ -15,9 +16,10 @@ export const WORDS = {
 	beograda: ['Belgrade (from)', 'Белграда'],
 	beogradu: ['Belgrade (in)', 'Белграде'],
 	biće: ['will be', 'будет'],
-	bila: ['was (she)', 'была'],
-	bio: ['was (he)', 'был'],
+	bila: ['was (a woman)', 'была'],
+	bio: ['was (a man)', 'был'],
 	bioskop: ['cinema', 'кино'],
+	bolesna: ['ill', 'больна'],
 	bolestan: ['ill', 'болен'],
 	boli: ['hurts', 'болит'],
 	bolje: ['better', 'лучше'],
@@ -47,7 +49,9 @@ export const WORDS = {
 	fudbal: ['football', 'футбол'],
 	gde: ['where', 'где'],
 	gladan: ['hungry', 'голоден'],
+	gladna: ['hungry', 'голодна'],
 	glava: ['head', 'голова'],
+	gledala: ['watched', 'смотрела'],
 	gledam: ['I watch', 'смотрю'],
 	gledao: ['watched', 'смотрел'],
 	godina: ['years', 'лет'],
@@ -67,12 +71,14 @@ export const WORDS = {
 	imaš: ['you have', 'у тебя есть'],
 	imate: ['you have (polite)', 'у вас есть'],
 	išao: ['went', 'ходил'],
+	išla: ['went', 'ходила'],
 	iz: ['from', 'из'],
 	ja: ['I', 'я'],
 	je: ['is', 'есть'],
 	jedan: ['one', 'один'],
 	jednu: ['one', 'одну'],
 	jeftinije: ['cheaper', 'дешевле'],
+	jela: ['ate', 'ела'],
 	jeo: ['ate', 'ел'],
 	juče: ['yesterday', 'вчера'],
 	jutro: ['morning', 'утро'],
@@ -133,6 +139,7 @@ export const WORDS = {
 	pet: ['five', 'пять'],
 	petak: ['Friday', 'пятница'],
 	pijacu: ['market', 'рынок'],
+	pila: ['drank', 'пила'],
 	pio: ['drank', 'пил'],
 	piješ: ['you drink', 'пьёшь'],
 	platim: ['I pay', 'заплачу'],
@@ -144,10 +151,14 @@ export const WORDS = {
 	povratna: ['return', 'обратный'],
 	pre: ['before, ago', 'назад'],
 	prehlađen: ['with a cold', 'простужен'],
+	prehlađena: ['with a cold', 'простужена'],
 	prodavnicu: ['shop', 'магазин'],
 	programer: ['programmer', 'программист'],
+	programerka: ['programmer (a woman)', 'программистка'],
 	prošle: ['last', 'прошлой'],
 	račun: ['bill', 'счёт'],
+	radiću: ['I’ll work', 'буду работать'],
+	radila: ['worked, did', 'работала, делала'],
 	radim: ['I work, I do', 'работаю, делаю'],
 	radio: ['worked, did', 'работал, делал'],
 	radiš: ['you work, you do', 'работаешь, делаешь'],
@@ -176,6 +187,7 @@ export const WORDS = {
 	ste: ['you are (polite)', 'вы есть'],
 	stomak: ['stomach', 'живот'],
 	student: ['student', 'студент'],
+	studentkinja: ['student (a woman)', 'студентка'],
 	su: ['they are', 'они есть'],
 	subota: ['Saturday', 'суббота'],
 	sutra: ['tomorrow', 'завтра'],
@@ -197,6 +209,7 @@ export const WORDS = {
 	učim: ['I learn', 'учу'],
 	ukusno: ['tasty', 'вкусно'],
 	umoran: ['tired', 'устал'],
+	umorna: ['tired', 'устала'],
 	ustajem: ['I get up', 'встаю'],
 	uzeću: ["I'll take", 'возьму'],
 	veće: ['bigger', 'больше'],
@@ -205,6 +218,7 @@ export const WORDS = {
 	vas: ['you (polite)', 'вас'],
 	vi: ['you (plural, polite)', 'вы'],
 	video: ['saw', 'видел'],
+	videla: ['saw', 'видела'],
 	vidimo: ['we see', 'видимся'],
 	vikend: ['weekend', 'выходные'],
 	vodu: ['water', 'воду'],
@@ -218,6 +232,7 @@ export const WORDS = {
 	zovem: ['I call', 'зову'],
 	zoveš: ['you call', 'зовёшь'],
 	žedan: ['thirsty', 'хочет пить'],
+	žedna: ['thirsty', 'хочет пить'],
 	živim: ['I live', 'живу'],
 	živiš: ['you live', 'живёшь']
 };
