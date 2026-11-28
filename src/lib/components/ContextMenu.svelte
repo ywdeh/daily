@@ -133,7 +133,7 @@
 		box-shadow: none;
 	}
 	button:disabled {
-		opacity: 0.4;
+		opacity: var(--dim-disabled);
 		cursor: default;
 	}
 	.danger,

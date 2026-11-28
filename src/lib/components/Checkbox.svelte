@@ -57,7 +57,7 @@
 		--fill: var(--c-accent-line);
 		background: conic-gradient(var(--fill) var(--p), color-mix(in srgb, var(--c-text) 13%, transparent) 0);
 		transition:
-			--p 420ms var(--ease-out),
+			--p var(--dur-slow) var(--ease-out),
 			--fill var(--dur-base) var(--ease-out),
 			box-shadow var(--dur-base) var(--ease-out),
 			transform var(--dur-fast) var(--ease-out);
@@ -72,7 +72,7 @@
 		cursor: default;
 	}
 	.box:active:not(:disabled) {
-		transform: scale(0.88);
+		transform: var(--press-sm);
 	}
 	.box.checked {
 		--fill: var(--c-accent);

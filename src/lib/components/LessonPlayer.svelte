@@ -576,7 +576,7 @@
 		color: inherit;
 	}
 	.feedback .speaker.playing {
-		background: color-mix(in srgb, currentColor 14%, transparent);
+		background: var(--tint-strong);
 	}
 	.meaning {
 		font-size: var(--text-xl);
@@ -608,16 +608,20 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: 64px;
+		min-height: var(--row);
 		padding: var(--space-3) var(--space-5);
 		border-radius: var(--radius-md);
 		background: var(--c-surface);
 		font-size: var(--text-lg);
 		text-align: left;
-		transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+		transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), opacity var(--dur-base) var(--ease-out),
+			transform var(--dur-fast) var(--ease-out);
 	}
 	.opt:hover:not(:disabled) {
 		background: var(--c-surface-hover);
+	}
+	.opt:active:not(:disabled) {
+		transform: var(--press);
 	}
 	.opt.right,
 	.opt.sel {
@@ -630,10 +634,10 @@
 		color: var(--c-danger);
 	}
 	.opt.miss {
-		animation: shake 420ms var(--ease-in-out);
+		animation: shake var(--dur-shake) var(--ease-in-out);
 	}
 	.opt.paired {
-		opacity: 0.3;
+		opacity: var(--dim-spent);
 	}
 	.opt .kbd {
 		flex: none;
@@ -667,17 +671,17 @@
 		color: var(--c-text);
 	}
 	.letter:active:not(:disabled) {
-		transform: scale(0.92);
+		transform: var(--press-sm);
 	}
 	.letter:disabled {
-		opacity: 0.4;
+		opacity: var(--dim-disabled);
 	}
 	.letters .hint {
 		margin-left: var(--space-2);
 	}
 	.built {
 		width: 100%;
-		min-height: 64px;
+		min-height: var(--row);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -702,7 +706,7 @@
 	/* The checked sentence's words wear its colour, on a tile tinted from it. */
 	.built.right .tile,
 	.built.wrong .tile {
-		background: color-mix(in srgb, currentColor 16%, transparent);
+		background: var(--tint-strong);
 		color: inherit;
 		opacity: 1;
 	}
@@ -723,10 +727,10 @@
 		transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 	}
 	.tile:active:not(:disabled) {
-		transform: scale(0.95);
+		transform: var(--press);
 	}
 	.tile.used {
-		opacity: 0.25;
+		opacity: var(--dim-spent);
 	}
 	.match {
 		width: 100%;

@@ -65,6 +65,18 @@
 	--dur-fast: 140ms;
 	--dur-base: 220ms;
 	--dur-slow: 360ms;
+	--dur-shake: 420ms; /* a wrong answer or entry, the `shake` keyframes */
+	/* Pressed: pills and tiles give a little, small round buttons a little more. */
+	--press: scale(0.97);
+	--press-sm: scale(0.92);
+
+	/* ---- States ---- */
+	--dim-disabled: 0.4; /* can't be pressed right now */
+	--dim-spent: 0.3; /* used up: a placed word, a matched pair */
+	/* Tints from the element's own colour, so they sit right on any surface:
+	   grey on the page, red inside a red panel, green inside a green one. */
+	--tint: color-mix(in srgb, currentColor 12%, transparent); /* hover */
+	--tint-strong: color-mix(in srgb, currentColor 16%, transparent); /* focus, on */
 
 	/* ---- Layout ---- */
 	--content-max: 1240px;
@@ -124,6 +136,10 @@
 	--c-accent-hover: color-mix(in srgb, var(--c-accent) 80%, white);
 	--c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 	--c-accent-line: color-mix(in srgb, var(--c-accent) 32%, transparent);
+	--c-accent-field: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)); /* a field you're typing in */
+	--c-accent-done: color-mix(in srgb, var(--c-accent) 55%, var(--c-text-3)); /* words of something done */
+	--c-accent-name: color-mix(in srgb, var(--c-accent) 75%, var(--c-text-3)); /* a person's name, beside their dot */
+	--c-accent-dim: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg)); /* lines and marks you've passed */
 	--c-on-accent: color-mix(in srgb, var(--c-accent) 14%, #0c0e0b);
 	--heat-1: color-mix(in srgb, var(--c-accent) 22%, var(--c-bg));
 	--heat-2: color-mix(in srgb, var(--c-accent) 50%, var(--c-bg));
@@ -200,7 +216,7 @@
 	mix-blend-mode: normal;
 }
 :root[data-lang-to]::view-transition-new(root) {
-	animation: lang-wipe 520ms var(--ease-in-out) both;
+	animation: lang-wipe calc(var(--dur-slow) * 1.5) var(--ease-in-out) both;
 	mix-blend-mode: normal;
 	mask-image: linear-gradient(to right, #000 40%, transparent 60%);
 	mask-size: 250% 100%;
@@ -220,5 +236,6 @@
 		--dur-fast: 0ms;
 		--dur-base: 0ms;
 		--dur-slow: 0ms;
+		--dur-shake: 0ms;
 	}
 }

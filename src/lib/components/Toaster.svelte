@@ -11,7 +11,7 @@
 			class="toast"
 			animate:flip={{ duration: DUR.base, easing: ease }}
 			in:fly={{ y: 12, duration: DUR.base, easing: ease }}
-			out:fade={{ duration: DUR.fast }}
+			out:fade={{ duration: DUR.fast, easing: ease }}
 		>
 			<span>{t.message}</span>
 			{#if t.action}
@@ -67,9 +67,10 @@
 	.action:hover {
 		background: var(--c-accent-soft);
 	}
-	@media (max-width: 820px) {
+	/* Phones: above the tab pill, which moves to the bottom at this width ((app)/+layout.svelte). */
+	@media (max-width: 680px) {
 		.toaster {
-			bottom: calc(76px + env(safe-area-inset-bottom));
+			bottom: calc(var(--space-4) + var(--control-lg) + var(--space-2) + env(safe-area-inset-bottom));
 		}
 	}
 </style>

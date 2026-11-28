@@ -69,7 +69,7 @@
 			dir = -1;
 			openId = null;
 		}
-		toast(t('Deleted "{title}"', { title: label }), { action: { label: t('Undo'), run: undo } });
+		toast(t('Deleted “{title}”', { title: label }), { action: { label: t('Undo'), run: undo } });
 	}
 	// Right-click on a note in the list: the same things the open note offers.
 	const noteMenu = (n) => [

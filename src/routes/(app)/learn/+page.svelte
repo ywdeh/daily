@@ -270,7 +270,7 @@
 	}
 	/* The stretch you've walked is in the accent, from the top down to where you are. */
 	.thread line.walked {
-		stroke: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg));
+		stroke: var(--c-accent-dim);
 	}
 	.unit {
 		position: relative;
@@ -328,7 +328,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center; /* on the thread, like every other mark */
-		gap: 3px;
+		gap: var(--space-1);
 	}
 	.to-come .mark span {
 		width: 4px;
@@ -353,10 +353,6 @@
 	.unit.past .en,
 	.unit.past .section-sub {
 		color: var(--c-text-3);
-	}
-	/* Done, like a ticked routine: tinted with the accent. */
-	.node.done .row-title {
-		color: color-mix(in srgb, var(--c-accent) 55%, var(--c-text-3));
 	}
 	.unit.ahead .section-title,
 	.unit.ahead .en {
@@ -390,7 +386,7 @@
 		color: var(--c-text-3);
 	}
 	.node.done .mark {
-		color: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg));
+		color: var(--c-accent-dim);
 	}
 	/*
 	 * Hovered, a row lights up from its title on: the thread and the mark on it stay
@@ -444,7 +440,7 @@
 		border-radius: 50%;
 		background: var(--c-accent);
 		box-shadow: 0 0 0 6px var(--c-accent-soft);
-		animation: here 2.8s var(--ease-out) infinite;
+		animation: here 2.8s var(--ease-in-out) infinite; /* the same breath as people here now */
 	}
 	@keyframes here {
 		0%, 100% { box-shadow: 0 0 0 5px var(--c-accent-soft); }
@@ -484,7 +480,7 @@
 		gap: var(--space-2);
 		font-size: var(--text-sm);
 		/* Same as the people in the top bar: the name takes their colour, a little softer than the dot. */
-		color: color-mix(in srgb, var(--c-accent) 75%, var(--c-text-3));
+		color: var(--c-accent-name);
 	}
 	@container page (max-width: 480px) {
 		.focus-title {

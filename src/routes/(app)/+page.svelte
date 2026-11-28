@@ -142,9 +142,9 @@
 		newTask = '';
 	}
 
-	function removeTask(t) {
-		const undo = hub.removeTask(t.id);
-		toast(t('Task deleted'), { action: { label: t('Undo'), run: undo } });
+	function removeTask(task) {
+		const undo = hub.removeTask(task.id);
+		toast(t('Deleted “{title}”', { title: task.title }), { action: { label: t('Undo'), run: undo } });
 	}
 
 	const sealedMenu = () => [{ label: t('Unlock this day'), icon: 'unlock', run: () => unseal(day) }];
@@ -183,17 +183,17 @@
 				? []
 				: [
 						'sep',
-						{ label: t('Remove routine'), icon: 'trash', danger: true, run: () => {
+						{ label: t('Delete routine'), icon: 'trash', danger: true, run: () => {
 							const undo = hub.removeRoutine(r.id);
-							toast(t('Removed "{title}"', { title: r.title }), { action: { label: t('Undo'), run: undo } });
+							toast(t('Deleted “{title}”', { title: r.title }), { action: { label: t('Undo'), run: undo } });
 						} }
 					])
 		];
 	}
 
-	function startEdit(t) {
-		editingId = t.id;
-		editText = t.title;
+	function startEdit(task) {
+		editingId = task.id;
+		editText = task.title;
 	}
 	function commitEdit() {
 		if (editingId && editText.trim()) hub.updateTask(editingId, { title: editText.trim() });
@@ -284,8 +284,8 @@
 
 			{#if !sealed}<form class="add" onsubmit={addRoutine}>
 				<Icon name="plus" />
-				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like "Stretch" or "Water x8"')} bind:value={newRoutine} aria-label={t('New daily routine')} />
-				{#if newRoutine.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast }}>{t('Add')}</button>{/if}
+				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like “Stretch” or “Water x8”')} bind:value={newRoutine} aria-label={t('New daily routine')} />
+				{#if newRoutine.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('Add')}</button>{/if}
 			</form>{/if}
 
 			<ul>
@@ -336,7 +336,7 @@
 			{#if !sealed}<form class="add" onsubmit={addTask}>
 				<Icon name="plus" />
 				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="quick-add" class="inline-input" placeholder={t('Add a task')} bind:value={newTask} aria-label={t('New task')} />
-				{#if newTask.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast }}>{t('Add')}</button>{/if}
+				{#if newTask.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('Add')}</button>{/if}
 			</form>{/if}
 
 			<ul>

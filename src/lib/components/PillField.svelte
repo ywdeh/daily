@@ -3,6 +3,7 @@
 	// confirms. Leaving it empty closes it; a mistake turns it red, shakes it, and shows
 	// the error where the text was.
 	import Icon from './Icon.svelte';
+	import { shake } from '#lib/motion.js';
 
 	/**
 	 * @type {{
@@ -34,10 +35,7 @@
 	// Each new error shakes the pill once.
 	$effect(() => {
 		if (!error || !form) return;
-		form.animate(
-			[{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }],
-			{ duration: 380, easing: 'ease-in-out' }
-		);
+		shake(form);
 	});
 </script>
 

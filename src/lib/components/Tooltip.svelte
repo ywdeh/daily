@@ -112,7 +112,7 @@
 		background: var(--c-surface-hover);
 		color: var(--c-text);
 		font-size: var(--text-sm);
-		line-height: 1.3;
+		line-height: var(--leading-snug);
 		white-space: nowrap;
 		box-shadow: var(--shadow-pop);
 		pointer-events: none;

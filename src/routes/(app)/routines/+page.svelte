@@ -57,7 +57,7 @@
 
 	function remove(r) {
 		const undo = hub.removeRoutine(r.id);
-		toast(t('Removed "{title}"', { title: r.title }), { action: { label: t('Undo'), run: undo } });
+		toast(t('Deleted “{title}”', { title: r.title }), { action: { label: t('Undo'), run: undo } });
 	}
 
 	function itemMenu(r, i, node) {
@@ -97,10 +97,10 @@
 
 <form class="add" onsubmit={add}>
 	<Icon name="plus" />
-	<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like "Stretch" or "Water x8"')} bind:value={title} aria-label={t('New daily routine')} />
+	<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like “Stretch” or “Water x8”')} bind:value={title} aria-label={t('New daily routine')} />
 	{#if title.trim()}
 		<div class="new-days" transition:slide={{ axis: 'x', duration: DUR.base, easing: ease }}><DayPicker {days} onchange={(d) => (days = d)} /></div>
-		<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast }}>{t('Add')}</button>
+		<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('Add')}</button>
 	{/if}
 </form>
 
@@ -211,7 +211,7 @@
 		background: var(--c-surface-hover);
 	}
 	.item.dragging {
-		opacity: 0.4;
+		opacity: var(--dim-disabled);
 	}
 	/* Where a dragged routine will land: the whole row lights up. */
 	.item.over {
@@ -240,19 +240,9 @@
 	.grip:focus-visible {
 		opacity: 1;
 	}
-	.item .on-hover {
-		opacity: 0;
-	}
-	.item:hover .on-hover,
-	.item:focus-within .on-hover {
-		opacity: 1;
-	}
 	@media (hover: none) {
 		.grip {
 			opacity: 0.6;
-		}
-		.item .on-hover {
-			opacity: 1;
 		}
 	}
 	.main {
@@ -314,7 +304,7 @@
 		display: grid;
 		grid-template-columns: repeat(14, 12px);
 		grid-template-rows: repeat(2, 12px);
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.cell {
 		border-radius: 4px;

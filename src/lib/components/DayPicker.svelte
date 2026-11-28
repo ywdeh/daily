@@ -22,7 +22,7 @@
 <style>
 	.days {
 		display: inline-flex;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	button {
 		width: var(--control-sm);
@@ -39,7 +39,7 @@
 		color: var(--c-text);
 	}
 	button:active {
-		transform: scale(0.9);
+		transform: var(--press-sm);
 	}
 	button[aria-pressed='true'] {
 		background: var(--c-accent-soft);

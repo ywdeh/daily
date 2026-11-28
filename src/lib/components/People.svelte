@@ -52,7 +52,7 @@
 		height: var(--control);
 		font-size: var(--text-sm);
 		/* The name takes their colour too, a little softer than the dot. */
-		color: color-mix(in srgb, var(--c-accent) 75%, var(--c-text-3));
+		color: var(--c-accent-name);
 		cursor: default;
 		transition: color var(--dur-fast) var(--ease-out);
 	}

@@ -333,7 +333,7 @@
 	}
 	.swatch[aria-checked='true'] {
 		color: var(--c-accent);
-		background: color-mix(in srgb, var(--c-accent) 18%, var(--c-surface));
+		background: var(--c-accent-soft);
 	}
 	.dot {
 		width: 16px;

@@ -181,10 +181,10 @@ button.row:disabled:hover { background: none; }
 	transition: color var(--dur-base) var(--ease-out);
 }
 /* Done: no strike-through, the words take a quiet tint of the accent. */
-.done .row-title { color: color-mix(in srgb, var(--c-accent) 55%, var(--c-text-3)); }
-/* Shown only while the row is hovered or focused (always on touch). */
+.done .row-title { color: var(--c-accent-done); }
+/* Shown only while its row (a .row, or any list item) is hovered or focused; always on touch. */
 .on-hover { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
-.row:hover .on-hover, .row:focus-within .on-hover, .on-hover:focus-visible { opacity: 1; }
+:is(.row, li):hover .on-hover, :is(.row, li):focus-within .on-hover, .on-hover:focus-visible { opacity: 1; }
 @media (hover: none) { .on-hover { opacity: 1; } }
 
 /* Add a row: a filled pill, its plus lined up with the checkboxes above. */
@@ -201,7 +201,7 @@ button.row:disabled:hover { background: none; }
 	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .add:hover { background: var(--c-surface-hover); }
-.add:focus-within { color: var(--c-accent); background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)); }
+.add:focus-within { color: var(--c-accent); background: var(--c-accent-field); }
 .add .inline-input { height: 100%; font-size: var(--text-md); color: var(--c-text); }
 
 .empty-line { padding: var(--space-3) 0; color: var(--c-text-3); }
@@ -224,15 +224,15 @@ button.row:disabled:hover { background: none; }
 		transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .btn:has(> svg:first-child) { padding-left: var(--space-5); }
-.btn:active:not(:disabled) { transform: scale(0.97); }
-.btn:disabled { opacity: 0.45; }
+.btn:active:not(:disabled) { transform: var(--press); }
+.btn:disabled { opacity: var(--dim-disabled); }
 .btn-primary { background: var(--c-accent); color: var(--c-on-accent); font-weight: var(--weight-semibold); }
 .btn-primary:hover:not(:disabled) { background: var(--c-accent-hover); }
 .btn-soft { background: var(--c-surface); color: var(--c-text); }
 .btn-soft:hover:not(:disabled) { background: var(--c-surface-hover); }
 .btn-ghost { color: var(--c-text-2); }
-.btn-ghost:hover:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); color: var(--c-text); }
-.btn:focus-visible { box-shadow: inset 0 0 0 999px color-mix(in srgb, currentColor 16%, transparent); }
+.btn-ghost:hover:not(:disabled) { background: var(--tint); color: var(--c-text); }
+.btn:focus-visible { box-shadow: inset 0 0 0 999px var(--tint-strong); }
 .btn-sm { height: var(--control-sm); padding: 0 var(--space-4); font-size: var(--text-sm); }
 .btn-block { width: 100%; }
 /* A count riding on a button, in the accent. */
@@ -249,12 +249,11 @@ button.row:disabled:hover { background: none; }
 	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
 		transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
-/* Hover tints with the button's own colour, so it sits right on any surface:
-   grey on the page, red inside a red panel, green inside a green one. */
-.icon-btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); color: var(--c-text); }
-.icon-btn:focus-visible { box-shadow: none; background: color-mix(in srgb, currentColor 14%, transparent); }
-.icon-btn:active { transform: scale(0.92); }
-.icon-btn:disabled { opacity: 0.3; pointer-events: none; }
+/* Hover tints with the button's own colour (--tint), so it sits right on any surface. */
+.icon-btn:hover { background: var(--tint); color: var(--c-text); }
+.icon-btn:focus-visible { box-shadow: none; background: var(--tint-strong); }
+.icon-btn:active { transform: var(--press-sm); }
+.icon-btn:disabled { opacity: var(--dim-disabled); pointer-events: none; }
 .icon-btn.on { background: var(--c-accent-soft); color: var(--c-accent); }
 .icon-btn.danger:hover { background: var(--c-danger-soft); color: var(--c-danger); }
 
@@ -284,7 +283,7 @@ button.row:disabled:hover { background: none; }
 	transition: background-color var(--dur-fast) var(--ease-out);
 }
 .input:hover { background: var(--c-surface-hover); }
-.input:focus, .input:focus-visible { box-shadow: none; background: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)); }
+.input:focus, .input:focus-visible { box-shadow: none; background: var(--c-accent-field); }
 .input:focus::placeholder,
 :focus-within > .inline-input::placeholder { color: color-mix(in srgb, var(--c-accent) 60%, var(--c-text-3)); }
 .label { display: block; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--c-text-2); }
@@ -423,4 +422,4 @@ button.row:disabled:hover { background: none; }
 @keyframes spin { to { rotate: 360deg; } }
 /* Content that swaps in place cross-fades. */
 .enter { animation: fade-in var(--dur-base) var(--ease-out) both; }
-.shake { animation: shake 420ms var(--ease-in-out); }
+.shake { animation: shake var(--dur-shake) var(--ease-in-out); }

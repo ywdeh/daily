@@ -1,5 +1,5 @@
-// JS mirror of the motion tokens in tokens.css, for Svelte transitions.
-import { cubicOut } from 'svelte/easing';
+// JS mirror of the motion tokens in tokens.css, for Svelte transitions and animate().
+import { quintOut } from 'svelte/easing';
 import { fade, slide } from 'svelte/transition';
 
 const reduced = () =>
@@ -10,9 +10,38 @@ const d = (ms) => (reduced() ? 0 : ms);
 export const DUR = {
 	get fast() { return d(140); },
 	get base() { return d(220); },
-	get slow() { return d(360); }
+	get slow() { return d(360); },
+	get shake() { return d(420); }
 };
-export const ease = cubicOut;
+// --ease-out, cubic-bezier(0.22, 1, 0.36, 1), is the quint ease-out curve.
+export const ease = quintOut;
+export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'; // for element.animate()
+const EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+
+/**
+ * Shakes something once, the way a wrong answer does: the `shake` keyframes in app.css,
+ * played on the element itself so they don't replace an animation it already has.
+ * @param {HTMLElement} node
+ */
+export function shake(node) {
+	const x = (px) => ({ transform: `translateX(${px}px)` });
+	node.animate(
+		[
+			{ offset: 0, ...x(0) },
+			{ offset: 0.1, ...x(-1) },
+			{ offset: 0.2, ...x(2) },
+			{ offset: 0.3, ...x(-4) },
+			{ offset: 0.4, ...x(4) },
+			{ offset: 0.5, ...x(-4) },
+			{ offset: 0.6, ...x(4) },
+			{ offset: 0.7, ...x(-4) },
+			{ offset: 0.8, ...x(2) },
+			{ offset: 0.9, ...x(-1) },
+			{ offset: 1, ...x(0) }
+		],
+		{ duration: DUR.shake, easing: EASE_IN_OUT }
+	);
+}
 
 // ---- A block whose content reflows: use:glideHeight ----
 // When what's inside wraps onto another line or unwraps (a button swapped for a field,
@@ -32,7 +61,7 @@ export function glideHeight(node) {
 			// Runs before the frame is painted, so the jump is never seen.
 			running = node.animate([{ height: `${last}px`, overflow: 'hidden' }, { height: `${now}px`, overflow: 'hidden' }], {
 				duration: DUR.base,
-				easing: 'cubic-bezier(0.33, 1, 0.68, 1)' // cubicOut
+				easing: EASE_OUT
 			});
 			running.finished.catch(() => {}).finally(() => {
 				running = null;
@@ -113,7 +142,7 @@ export async function glideSizes(roots, change) {
 		// label on one line meanwhile (it's clipped, and revealed as the box widens).
 		else from.whiteSpace = to.whiteSpace = 'nowrap';
 		if (h === was.h) (delete from.height, delete to.height);
-		el.animate([from, to], { duration: DUR.base, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
+		el.animate([from, to], { duration: DUR.base, easing: EASE_OUT });
 	}
 }
 
