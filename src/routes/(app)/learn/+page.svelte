@@ -93,7 +93,7 @@
 	let pathEl = $state();
 	/** @type {{ y1: number, y2: number, walked: boolean }[]} */
 	let thread = $state([]);
-	const AIR = 4; // between a mark's circle and the thread
+	const AIR = 6; // between a mark's circle and the thread
 	$effect(() => {
 		if (!pathEl) return;
 		cur; // re-measure when you move along
@@ -121,7 +121,6 @@
 		ro.observe(pathEl);
 		return () => ro.disconnect();
 	});
-
 	const preview = (lesson) => lesson.items.slice(0, 3).map((i) => i.sr).join(', ');
 	/** The others on the path: who is working on which lesson right now. */
 	const here = (id) => hub.people.filter((p) => p.lesson === id && p.lessons > 0);
@@ -184,7 +183,7 @@
 	<div class="path" bind:this={pathEl}>
 		<svg class="thread" aria-hidden="true">
 			{#each thread as s}
-				<line x1="1" x2="1" y1={s.y1} y2={s.y2} class:walked={s.walked} />
+				<line x1="2" x2="2" y1={s.y1} y2={s.y2} class:walked={s.walked} />
 			{/each}
 		</svg>
 		<ol>
@@ -242,20 +241,22 @@
 				</div>
 			</li>
 		</ol>
-	</div>
-{/if}
+	</div>{/if}
 
 <style>
 	.path {
 		position: relative;
 		max-width: 720px;
 	}
-	/* The thread the path hangs on, through the middle of every mark, in round-ended pieces. */
+	/*
+	 * The thread the path hangs on, through the middle of every mark, in round-ended
+	 * pieces: a solid line in the accent where you've walked, a trail of dots ahead.
+	 */
 	.thread {
 		position: absolute;
-		left: 17px;
+		left: 16px;
 		top: 0;
-		width: 2px;
+		width: 4px;
 		height: 100%;
 		overflow: visible;
 		pointer-events: none;
@@ -264,13 +265,15 @@
 	}
 	.thread line {
 		stroke: var(--c-surface-hover);
-		stroke-width: 2;
+		stroke-width: 4;
 		stroke-linecap: round;
+		stroke-dasharray: 0 10;
 		transition: stroke var(--dur-base) var(--ease-out);
 	}
-	/* The stretch you've walked is in the accent, from the top down to where you are. */
 	.thread line.walked {
 		stroke: var(--c-accent-dim);
+		stroke-width: 3;
+		stroke-dasharray: none;
 	}
 	.unit {
 		position: relative;
@@ -385,8 +388,11 @@
 		transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 		color: var(--c-text-3);
 	}
+	/* Done: a filled-in circle in the accent, its tick on it, so the walked stretch reads
+	   as filled in, not just greyed out. */
 	.node.done .mark {
-		color: var(--c-accent-dim);
+		background: color-mix(in srgb, var(--c-accent) 16%, var(--c-bg));
+		color: var(--c-accent);
 	}
 	/*
 	 * Hovered, a row lights up from its title on: the thread and the mark on it stay
@@ -416,7 +422,7 @@
 		background: var(--c-surface-hover);
 	}
 	.node.done:hover .mark {
-		color: var(--c-accent);
+		background: color-mix(in srgb, var(--c-accent) 26%, var(--c-bg));
 	}
 	.again {
 		font-size: var(--text-md);
@@ -453,8 +459,7 @@
 	}
 	.focus {
 		min-width: 0;
-	}
-	.focus-title {
+	}	.focus-title {
 		font-size: var(--text-2xl);
 		font-weight: var(--weight-semibold);
 		letter-spacing: var(--track-2xl);
