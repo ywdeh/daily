@@ -1,5 +1,6 @@
 <script>
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { getHub } from '#lib/hub.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
 	import LessonPlayer from '#lib/components/LessonPlayer.svelte';
@@ -73,11 +74,14 @@
 		scrollToCurrent();
 	}
 
-	function scrollToCurrent() {
-		document.querySelector('.node.current')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	/** @param {ScrollBehavior} [behavior] */
+	function scrollToCurrent(behavior = 'smooth') {
+		document.querySelector('.node.current')?.scrollIntoView({ block: 'center', behavior });
 	}
-	onMount(() => {
-		if (cur > 0) requestAnimationFrame(scrollToCurrent);
+	// Arriving here: start already at where you are, in one jump before the page shows,
+	// so the page's own slide-in is the only movement (no scrolling down while it slides).
+	afterNavigate(() => {
+		if (cur > 0) scrollToCurrent('instant');
 	});
 
 	/**
