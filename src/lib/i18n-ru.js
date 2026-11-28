@@ -45,7 +45,7 @@ export const RU = {
 	Undo: 'Отменить',
 	'Unlock this day': 'Открыть этот день',
 	'Seal this day again': 'Снова закрыть этот день',
-	'This day is sealed. Unlock it to make changes': 'Этот день закрыт. Откройте его, чтобы что-то изменить',
+	'Sealed, unlock to make changes': 'Закрыт, откройте, чтобы изменить',
 	'Mark as not done': 'Отметить как невыполненное',
 	'Mark as done': 'Отметить как выполненное',
 	Rename: 'Переименовать',

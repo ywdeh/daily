@@ -95,7 +95,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		max-width: min(280px, calc(100vw - 16px));
+		/* One line, as wide as its words (a cap narrower than the text let it spill out). */
+		max-width: calc(100vw - 16px);
 		padding: 6px var(--space-3);
 		border-radius: var(--radius-full);
 		background: var(--c-surface-hover);

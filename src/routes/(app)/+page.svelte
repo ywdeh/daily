@@ -261,7 +261,7 @@
 				onclick={() => (sealed ? unseal(day) : reseal())}
 				aria-pressed={!sealed}
 				aria-label={sealed ? t('Unlock this day') : t('Seal this day again')}
-				data-tip={sealed ? t('This day is sealed. Unlock it to make changes') : t('Seal this day again')}
+				data-tip={sealed ? t('Sealed, unlock to make changes') : t('Seal this day again')}
 			>
 				{#key sealed}<span class="lock-icon"><Icon name={sealed ? 'lock' : 'unlock'} /></span>{/key}
 			</button>
