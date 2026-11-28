@@ -143,7 +143,7 @@ export const RU = {
 	Language: 'Язык',
 	Accent: 'Акцент',
 	'Accent color': 'Цвет акцента',
-	'Match mood': 'Под настроение',
+	Dynamic: 'Динамичный',
 	Sage: 'Шалфей',
 	Lichen: 'Лишайник',
 	Petal: 'Лепесток',

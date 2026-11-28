@@ -9,6 +9,11 @@
 		<script>
 			// Apply theme before first paint so there is never a flash.
 			(function () {
+				// Hidden until its fonts and data are in, then faded in (routes/+layout.svelte).
+				// Shown anyway after a few seconds, should the app never start.
+				var root = document.documentElement;
+				root.classList.add('loading');
+				setTimeout(function () { root.classList.remove('loading'); }, 3000);
 				try {
 					var t = localStorage.getItem('hub-theme') || 'system';
 					var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);

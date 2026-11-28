@@ -1,32 +1,45 @@
-// The notes panel beside the page: open or not, and how wide. Both are remembered.
+// The notes panel beside the page: open or not, and how wide. Kept in a cookie, so the
+// server draws the page with the panel already as you left it: nothing shifts on load.
 const MIN = 320;
-const DEFAULT_W = 440;
+export const PANEL_W = 440;
+const YEAR = 60 * 60 * 24 * 365;
 
-class Panel {
+/** Reads the cookies the panel keeps. @param {{ get: (name: string) => string | undefined }} cookies */
+export const panelFromCookies = (cookies) => ({
+	open: cookies.get('hub-panel') === '1',
+	width: Number(cookies.get('hub-panel-w')) || PANEL_W
+});
+
+export class Panel {
 	open = $state(false);
-	width = $state(DEFAULT_W);
+	width = $state(PANEL_W);
 	resizing = $state(false);
 
-	/** Reads what was remembered; call once, in the browser. */
-	load() {
-		this.open = localStorage.getItem('hub-panel') === '1';
-		this.width = clampW(Number(localStorage.getItem('hub-panel-w')) || DEFAULT_W);
+	/** @param {{ open: boolean, width: number }} start */
+	constructor(start) {
+		this.open = start.open;
+		this.width = start.width;
+	}
+
+	/** @param {string} name @param {string} value */
+	#keep(name, value) {
+		document.cookie = `${name}=${value}; path=/; max-age=${value ? YEAR : 0}; samesite=lax`;
 	}
 
 	toggle(open = !this.open) {
 		this.open = open;
-		localStorage.setItem('hub-panel', open ? '1' : '');
+		this.#keep('hub-panel', open ? '1' : '');
 	}
 
 	/** @param {number} w */
 	resize(w) {
 		this.width = clampW(w);
-		localStorage.setItem('hub-panel-w', String(this.width));
+		this.#keep('hub-panel-w', String(this.width));
 	}
 
 	reset() {
-		this.width = DEFAULT_W;
-		localStorage.removeItem('hub-panel-w');
+		this.width = PANEL_W;
+		this.#keep('hub-panel-w', '');
 	}
 
 	/** Drag the panel's left edge. @param {PointerEvent} e */
@@ -57,5 +70,3 @@ class Panel {
 
 /** @param {number} w */
 const clampW = (w) => Math.round(Math.min(Math.max(w, MIN), Math.max(MIN, window.innerWidth * 0.6)));
-
-export const panel = new Panel();

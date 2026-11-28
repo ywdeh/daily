@@ -40,7 +40,7 @@
 		{ v: 'light', l: 'Day' }
 	];
 	const ACCENTS = [
-		{ v: 'mood', l: 'Match mood' }, // follows your latest mood
+		{ v: 'mood', l: 'Dynamic' }, // follows your latest mood
 		{ v: 'sage', l: 'Sage' },
 		{ v: 'lichen', l: 'Lichen' },
 		{ v: 'petal', l: 'Petal' },
@@ -204,16 +204,17 @@
 
 		<div class="field">
 			<span class="field-name">{t('Accent')}</span>
-			<div class="field-value" role="radiogroup" aria-label={t('Accent color')}>
+			<div class="swatches" role="radiogroup" aria-label={t('Accent color')}>
 				{#each ACCENTS as a}
 					<button
 						class="swatch"
+						class:cycle={a.v === 'mood'}
 						data-accent={a.v === 'mood' ? hub.moodAccent : a.v}
 						role="radio"
 						aria-checked={hub.data.settings.accent === a.v}
 						onclick={() => (hub.data.settings.accent = a.v)}
 					>
-						<span class="dot" class:cycle={a.v === 'mood'}></span>{t(a.l)}
+						<span class="dot"></span>{t(a.l)}
 					</button>
 				{/each}
 			</div>
@@ -325,55 +326,67 @@
 		color: var(--c-danger);
 	}
 
-	/* Accent swatches: a dot in its own colour; the chosen one takes a tint of it. */
+	/* Accent: a button per colour, a dot of it by its name. The chosen one is tinted with
+	   its colour and its name written in exactly that colour (each button carries its own
+	   data-accent, so var(--c-accent) is its colour). */
+	.swatches {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
 	.swatch {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-3);
-		height: var(--control-lg);
-		padding: 0 var(--space-6) 0 var(--space-5);
+		gap: var(--space-2);
+		height: 52px; /* the height of every big control */
+		padding: 0 var(--space-5) 0 18px; /* the dot sits as it would in a 52px circle */
 		border-radius: var(--radius-full);
 		background: var(--c-surface);
 		color: var(--c-text-2);
-		transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+		font-weight: var(--weight-medium);
+		white-space: nowrap;
+		transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 	}
 	.swatch:hover {
-		color: var(--c-text);
 		background: var(--c-surface-hover);
+		color: var(--c-text);
 	}
 	.swatch[aria-checked='true'] {
+		background: color-mix(in srgb, var(--c-accent) 16%, var(--c-surface));
 		color: var(--c-accent);
-		background: var(--c-accent-soft);
 	}
 	.dot {
+		flex: none;
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
 		background: var(--c-accent);
-		transition: transform var(--dur-base) var(--ease-spring);
 	}
-	.swatch[aria-checked='true'] .dot {
-		transform: scale(1.15);
-	}
-	/* Match mood: the mood colours in turn, each resting a moment before fading on. */
-	.dot.cycle {
+	/* Dynamic: the mood colours in turn, each resting a moment before fading on. The colour
+	   itself moves, so the dot, the tint and the name all follow it. */
+	.cycle {
+		--plum: 192 146 226; --ember: 226 132 120; --amber: 228 166 110;
+		--wheat: 214 192 142; --sage: 169 196 154; --sky: 150 200 232;
 		animation: mood-cycle 12s ease-in-out infinite;
 	}
+	:global([data-theme='light']) .cycle {
+		--plum: 112 58 156; --ember: 164 56 46; --amber: 150 86 28;
+		--wheat: 128 98 34; --sage: 79 107 66; --sky: 38 110 158;
+	}
 	@keyframes mood-cycle {
-		0%, 11.7% { background-color: rgb(192 146 226); }
-		16.7%, 28.3% { background-color: rgb(226 132 120); }
-		33.3%, 45% { background-color: rgb(228 166 110); }
-		50%, 61.7% { background-color: rgb(214 192 142); }
-		66.7%, 78.3% { background-color: rgb(169 196 154); }
-		83.3%, 95% { background-color: rgb(150 200 232); }
-		100% { background-color: rgb(192 146 226); }
+		0%, 11.7% { --c-accent: rgb(var(--plum)); }
+		16.7%, 28.3% { --c-accent: rgb(var(--ember)); }
+		33.3%, 45% { --c-accent: rgb(var(--amber)); }
+		50%, 61.7% { --c-accent: rgb(var(--wheat)); }
+		66.7%, 78.3% { --c-accent: rgb(var(--sage)); }
+		83.3%, 95% { --c-accent: rgb(var(--sky)); }
+		100% { --c-accent: rgb(var(--plum)); }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.dot.cycle {
+		.cycle {
 			animation: none;
 		}
 	}
-
 	@container page (max-width: 760px) {
 		.field {
 			grid-template-columns: 1fr;

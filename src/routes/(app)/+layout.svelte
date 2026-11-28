@@ -4,7 +4,7 @@
 	import { goto, onNavigate } from '$app/navigation';
 	import { Hub, setHub } from '#lib/hub.svelte.js';
 	import { connect } from '#lib/sync.svelte.js';
-	import { panel } from '#lib/panel.svelte.js';
+	import { Panel } from '#lib/panel.svelte.js';
 	import { calm, applyTheme } from '#lib/theme.js';
 	import { switchLanguage, slidePage } from '#lib/transitions.js';
 	import { setSfx } from '#lib/sfx.js';
@@ -22,6 +22,8 @@
 	// Created once from the server snapshot; from here on the client owns the state.
 	// svelte-ignore state_referenced_locally
 	const hub = setHub(new Hub(data.state, data.account, data.people));
+	// svelte-ignore state_referenced_locally
+	const panel = new Panel(data.panel);
 
 	// ---- Settings that reach past the page ----
 	// The language: set before the first render too, so the server's page is already in it.
@@ -29,6 +31,8 @@
 	$effect.pre(() => {
 		const lang = hub.data.settings.lang;
 		if (lang === untrack(() => i18n.lang)) return;
+		// A guest's own language, arriving with their data on load: just use it.
+		if (!untrack(() => shown)) return void (i18n.lang = lang);
 		switchLanguage(lang, async () => {
 			calm(() => (i18n.lang = lang));
 			await tick();
@@ -51,9 +55,13 @@
 		first = false;
 	});
 
+	// A guest's hub is read from this browser here, before the page fades in (routes/+layout).
+	let shown = false;
+	// Read once, as each page is made: false only for the one the site opens on.
+	const arriving = () => shown;
 	onMount(() => {
-		panel.load();
 		hub.loadLocal();
+		tick().then(() => (shown = true));
 		if (page.url.searchParams.has('welcome')) {
 			toast(t('Your hub is ready, make it your own'));
 			history.replaceState(history.state, '', '/');
@@ -142,7 +150,7 @@
 
 	<main class="content">
 		{#key page.url.pathname}
-			<div class="view" style:--from={slideFrom}>{@render children()}</div>
+			<div class="view" class:arrive={arriving()} style:--from={slideFrom}>{@render children()}</div>
 		{/key}
 	</main>
 </div>
@@ -359,9 +367,9 @@
 		max-width: var(--content-max);
 		margin: 0 auto;
 	}
-	/* The first page fades in (and, without view transitions, every page arrives from the
-	   side of the tab you picked). After the first view transition, those take over. */
-	:global(:root:not([data-paged])) .view {
+	/* Without view transitions, a page arrives from the side of the tab you picked; after the
+	   first view transition, those take over. The page the site opens on fades in whole. */
+	:global(:root:not([data-paged])) .view.arrive {
 		animation: page-in var(--dur-slow) var(--ease-out) both;
 	}
 	@keyframes page-in {

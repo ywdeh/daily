@@ -45,6 +45,7 @@ export function glide(node, selector) {
 	let first = true;
 	/** @type {{ l: number, t: number, w: number, h: number } | null} */
 	let at = null;
+	let inside = ''; // the container's inner size it was last set for
 	/** @type {HTMLElement | null} the child it's on */
 	let atEl = null;
 	/** @type {Animation | null} */
@@ -64,7 +65,12 @@ export function glide(node, selector) {
 			return;
 		}
 		const to = box(el);
-		const moved = !at || to.l !== at.l || to.t !== at.t || to.w !== at.w || to.h !== at.h;
+		// Set by its four edges, so the container's size counts too: when it grows or wraps
+		// around a child that stays put, the right and bottom edges must follow.
+		const n = node.getBoundingClientRect();
+		const w = n.width - (node.offsetWidth - node.clientWidth);
+		const h = n.height - (node.offsetHeight - node.clientHeight);
+		const moved = !at || to.l !== at.l || to.t !== at.t || to.w !== at.w || to.h !== at.h || inside !== `${w}x${h}`;
 		// Only touch it when it changes: the observer below would see every write.
 		const accent = el.dataset.accent;
 		if (accent && ind.dataset.accent !== accent) ind.dataset.accent = accent;
@@ -78,10 +84,10 @@ export function glide(node, selector) {
 			// By its four edges, from the container's inside (unrounded: clientWidth rounds).
 			ind.style.left = `${to.l}px`;
 			ind.style.top = `${to.t}px`;
-			const n = node.getBoundingClientRect();
-			ind.style.right = `${n.width - (node.offsetWidth - node.clientWidth) - to.l - to.w}px`;
-			ind.style.bottom = `${n.height - (node.offsetHeight - node.clientHeight) - to.t - to.h}px`;
+			ind.style.right = `${w - to.l - to.w}px`;
+			ind.style.bottom = `${h - to.t - to.h}px`;
 			at = to;
+			inside = `${w}x${h}`;
 		};
 		// Same child, new size or place: the layout changed under it. Follow it; a move under
 		// way carries on toward where it now is.

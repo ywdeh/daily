@@ -1,4 +1,4 @@
-@import '@fontsource-variable/commissioner/wght.css';
+@import './fonts.css';
 @import './tokens.css';
 @import './transitions.css';
 
@@ -11,6 +11,12 @@ html {
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
 	scrollbar-gutter: stable; /* pages never shift when the scrollbar comes and goes */
+	background: var(--c-bg); /* what shows while the page fades in */
+}
+/* Loading: the page waits, hidden, until everything it draws with is in, then fades in
+   once, whole (see routes/+layout.svelte). */
+html.loading body {
+	opacity: 0;
 }
 body {
 	min-height: 100dvh;
@@ -334,6 +340,7 @@ button.row:disabled:hover { background: none; }
 	padding: 0 var(--space-5);
 	border-radius: var(--radius-full);
 	color: var(--c-text-2);
+	white-space: nowrap;
 	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .segmented button:hover { color: var(--c-text); }
@@ -371,6 +378,7 @@ button.row:disabled:hover { background: none; }
 	aspect-ratio: 1;
 	border-radius: var(--radius-full);
 	color: var(--c-text-2);
+	white-space: nowrap;
 	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .cal .d:hover { color: var(--c-text); background: var(--c-surface-hover); }
