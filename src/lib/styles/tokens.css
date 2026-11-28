@@ -128,58 +128,46 @@
 /* ---- Accent ----
    Worked out on every element that carries data-accent, not just the page, so a mood
    day, a swatch or someone else's dot can each wear its own colour with var(--c-accent). */
-/*
- * Shade and light, as a painter does: an accent going into shadow turns a little cooler
- * (its hue toward blue), and one catching the light a little warmer (toward a warm
- * yellow), keeping its colour instead of going grey or white. How far it turns follows
- * how far it is from there: sin() of the gap is positive one way round the wheel and
- * negative the other, and small when it's nearly there already. At night what's passed
- * or quiet sinks into the shade; by day, on paper, it fades into the light.
- */
 :root,
 [data-accent] {
 	--acc: var(--acc-d);
 	--c-accent: rgb(var(--acc));
-	/* Everything else is made from --c-accent, so when it eases (see "Changing theme"
+	/* Everything else is mixed from --c-accent, so when it eases (see "Changing theme"
 	   below) the whole family eases with it. */
-	--c-accent-hover: oklch(from var(--c-accent) calc(l + (1 - l) * 0.22) c calc(h + 10 * sin((82 - h) * 1deg)));
+	--c-accent-hover: color-mix(in srgb, var(--c-accent) 80%, white);
 	--c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 	--c-accent-line: color-mix(in srgb, var(--c-accent) 32%, transparent);
 	--c-accent-field: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)); /* a field you're typing in */
-	--c-accent-done: color-mix(in oklab, var(--c-accent) 55%, var(--c-text-3)); /* words of something done */
-	--c-accent-name: color-mix(in oklab, var(--c-accent) 75%, var(--c-text-3)); /* a person's name, beside their dot */
-	/* Lines and marks you've passed, and the heat of a busy day: into the shade. */
-	--c-accent-dim: oklch(from var(--c-accent) calc(l * 0.66) calc(c * 0.9) calc(h + 18 * sin((245 - h) * 1deg)));
-	--heat-1: oklch(from var(--c-accent) calc(l * 0.34) calc(c * 0.6) calc(h + 24 * sin((245 - h) * 1deg)));
-	--heat-2: oklch(from var(--c-accent) calc(l * 0.56) calc(c * 0.85) calc(h + 18 * sin((245 - h) * 1deg)));
-	--c-on-accent: oklch(from var(--c-accent) 0.2 calc(c * 0.4) calc(h + 24 * sin((245 - h) * 1deg)));
+	--c-accent-done: color-mix(in srgb, var(--c-accent) 55%, var(--c-text-3)); /* words of something done */
+	--c-accent-name: color-mix(in srgb, var(--c-accent) 75%, var(--c-text-3)); /* a person's name, beside their dot */
+	--c-accent-dim: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg)); /* lines and marks you've passed */
+	--c-on-accent: color-mix(in srgb, var(--c-accent) 14%, #0c0e0b);
+	--heat-1: color-mix(in srgb, var(--c-accent) 22%, var(--c-bg));
+	--heat-2: color-mix(in srgb, var(--c-accent) 50%, var(--c-bg));
 }
-/* Day: the accent darkens for contrast on paper. Its hover sinks into the shade; what's
-   passed or quiet fades toward the paper, into the light. */
+/* Day: the accent darkens for contrast on paper. */
 :root[data-theme='light'],
 [data-theme='light'] [data-accent] {
 	--acc: var(--acc-l);
-	--c-accent-hover: oklch(from var(--c-accent) calc(l * 0.84) c calc(h + 12 * sin((245 - h) * 1deg)));
-	--c-accent-dim: oklch(from var(--c-accent) calc(l + (1 - l) * 0.4) calc(c * 0.85) calc(h + 12 * sin((82 - h) * 1deg)));
-	--heat-1: oklch(from var(--c-accent) calc(l + (1 - l) * 0.75) calc(c * 0.5) calc(h + 14 * sin((82 - h) * 1deg)));
-	--heat-2: oklch(from var(--c-accent) calc(l + (1 - l) * 0.45) calc(c * 0.8) calc(h + 12 * sin((82 - h) * 1deg)));
+	--c-accent-hover: color-mix(in srgb, var(--c-accent) 82%, black);
 	--c-accent-soft: color-mix(in srgb, var(--c-accent) 12%, transparent);
 	--c-accent-line: color-mix(in srgb, var(--c-accent) 35%, transparent);
 	--c-on-accent: #f3f5ef;
 }
 
-/* Channels per accent: night (-d) and day (-l). */
+/* Channels per accent: night (-d) and day (-l). Clear, slightly cool colours: lively
+   without shouting, every one still a soft pastel at night and readable on paper by day. */
 :root,
-[data-accent='sage'] { --acc-d: 169 196 154; --acc-l: 79 107 66; }
-[data-accent='lichen'] { --acc-d: 150 190 184; --acc-l: 52 105 98; }
-[data-accent='petal'] { --acc-d: 216 167 160; --acc-l: 150 78 70; }
-[data-accent='wheat'] { --acc-d: 214 192 142; --acc-l: 128 98 34; }
-[data-accent='iris'] { --acc-d: 179 167 209; --acc-l: 92 78 150; }
+[data-accent='sage'] { --acc-d: 148 212 164; --acc-l: 44 118 76; }
+[data-accent='lichen'] { --acc-d: 116 206 202; --acc-l: 18 112 112; }
+[data-accent='petal'] { --acc-d: 236 158 182; --acc-l: 170 56 100; }
+[data-accent='wheat'] { --acc-d: 230 204 128; --acc-l: 132 98 10; }
+[data-accent='iris'] { --acc-d: 168 160 242; --acc-l: 84 70 186; }
 /* The mood scale, rough → perfect: ember, amber, wheat, sage, sky. Sick is plum, off to the side. */
-[data-accent='ember'] { --acc-d: 226 132 120; --acc-l: 164 56 46; }
-[data-accent='amber'] { --acc-d: 228 166 110; --acc-l: 150 86 28; }
-[data-accent='sky'] { --acc-d: 150 200 232; --acc-l: 38 110 158; }
-[data-accent='plum'] { --acc-d: 192 146 226; --acc-l: 112 58 156; }
+[data-accent='ember'] { --acc-d: 240 126 132; --acc-l: 178 44 56; }
+[data-accent='amber'] { --acc-d: 242 170 100; --acc-l: 164 82 6; }
+[data-accent='sky'] { --acc-d: 124 196 248; --acc-l: 14 102 180; }
+[data-accent='plum'] { --acc-d: 200 144 246; --acc-l: 122 50 182; }
 /* No colour: someone who hasn't said how their day is. */
 [data-accent='none'] { --acc-d: 113 113 122; --acc-l: 133 133 142; }
 
@@ -201,7 +189,7 @@
 @property --c-danger { syntax: '<color>'; inherits: true; initial-value: #e0907e; }
 @property --c-danger-soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --heat-0 { syntax: '<color>'; inherits: true; initial-value: #1f1f22; }
-@property --c-accent { syntax: '<color>'; inherits: true; initial-value: rgb(169 196 154); }
+@property --c-accent { syntax: '<color>'; inherits: true; initial-value: rgb(148 212 164); }
 
 :root[data-calm] *,
 :root[data-calm] *::before,
