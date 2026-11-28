@@ -171,7 +171,19 @@ export class Hub {
 	}
 	/** About to change a starter: from here on they're your own list, saved as they are now. */
 	#own() {
-		if (!this.data.routines.length) this.data.routines = this.starters.map((r) => ({ ...r, days: [...r.days] }));
+		if (this.data.routines.length) return;
+		this.data.routines = this.starters.map((r) => ({ ...r, days: [...r.days] }));
+		// A starter used once, removed, then used again starts clean: drop its old ticks.
+		const ids = new Set(this.starters.map((r) => r.id));
+		for (const [key, list] of Object.entries(this.data.completions)) {
+			const kept = list.filter((id) => !ids.has(id));
+			if (kept.length) this.data.completions[key] = kept;
+			else delete this.data.completions[key];
+		}
+		for (const [key, day] of Object.entries(this.data.counts)) {
+			for (const id of ids) delete day[id];
+			if (!Object.keys(day).length) delete this.data.counts[key];
+		}
 	}
 	routinesFor(key) {
 		const wd = weekday(key);
@@ -183,6 +195,7 @@ export class Hub {
 	}
 	/** Times a counted routine was done that day. */
 	count(id, key) {
+		if (this.placeholders) return 0; // fresh every time, even if one was used before
 		return this.data.counts[key]?.[id] ?? 0;
 	}
 	setCount(id, key, n) {
@@ -201,6 +214,7 @@ export class Hub {
 		return this.count(id, key);
 	}
 	isDone(id, key) {
+		if (this.placeholders) return false;
 		const ticked = this.data.completions[key]?.includes(id) ?? false;
 		const goal = this.goalOf(id);
 		if (goal <= 1) return ticked || this.count(id, key) > 0;
@@ -491,7 +505,7 @@ export class Hub {
 				keepalive
 			});
 			if (res.status === 401) {
-				location.href = '/login';
+				location.href = '/access';
 				return;
 			}
 			if (res.status === 409) {

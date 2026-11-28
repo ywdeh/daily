@@ -1,7 +1,8 @@
 <script>
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { DUR } from '#lib/motion.js';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { Hub, setHub } from '#lib/hub.svelte.js';
 	import { todayKey } from '#lib/dates.js';
 	import { toast } from '#lib/toasts.svelte.js';
@@ -23,8 +24,15 @@
 	// The interface language follows the setting. Set before the first render too,
 	// so the server's page is already in the right language.
 	i18n.lang = hub.data.settings.lang;
+	// A change of language: every word changes at once (no label easing on its own),
+	// and the screen fades back in, instead of jumping.
 	$effect.pre(() => {
-		i18n.lang = hub.data.settings.lang;
+		const lang = hub.data.settings.lang;
+		if (lang === untrack(() => i18n.lang)) return;
+		calm(() => (i18n.lang = lang));
+		for (const el of document.querySelectorAll('.shell, .side.open')) {
+			el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: DUR.slow, easing: 'ease-out' });
+		}
 	});
 	$effect(() => {
 		document.documentElement.lang = hub.data.settings.lang;
@@ -74,6 +82,17 @@
 	}
 
 	const active = (href) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
+	const tabIndex = (path) => NAV.findIndex((n) => (n.href === '/' ? path === '/' : path.startsWith(n.href)));
+
+	// ---- Page transitions ----
+	// The new page fades in from the side of the tab you picked, the way the highlight in
+	// the pill slides; the bar, the pill and notes stay put. A plain CSS animation.
+	let slideFrom = $state(0); // 1 = from the right, -1 = from the left, 0 = just fade
+	onNavigate((nav) => {
+		const from = tabIndex(nav.from?.url.pathname ?? '');
+		const to = tabIndex(nav.to?.url.pathname ?? '');
+		slideFrom = from < 0 || to < 0 || from === to ? 0 : to > from ? 1 : -1;
+	});
 
 	// ---- Persist every change (debounced inside hub) ----
 	let first = true;
@@ -88,19 +107,41 @@
 	});
 
 	// ---- Theme + accent ----
+	let themed = false;
+	let calmTimer = 0;
+	/**
+	 * Runs `fn` with every element's own transitions off. With `fade`, the colour tokens
+	 * ease instead (tokens.css, "Changing theme"), so the whole screen changes as one
+	 * rather than each piece at its own speed. Without it, the change just happens.
+	 */
+	function calm(fn, fade = false) {
+		const root = document.documentElement;
+		clearTimeout(calmTimer);
+		root.dataset.calm = fade ? 'fade' : 'still';
+		fn();
+		root.offsetWidth; // start from here, while every element follows the same rule
+		calmTimer = setTimeout(() => delete root.dataset.calm, fade ? 400 : 0);
+	}
 	$effect(() => {
 		const { theme } = hub.data.settings;
 		const accent = hub.accent;
 		localStorage.setItem('hub-theme', theme);
 		localStorage.setItem('hub-accent', accent);
 		const mq = matchMedia('(prefers-color-scheme: dark)');
-		const apply = () => {
+		const set = () => {
 			document.documentElement.dataset.theme = theme === 'system' ? (mq.matches ? 'dark' : 'light') : theme;
 			document.documentElement.dataset.accent = accent;
 			// The tab icon wears the accent too.
 			const rgb = getComputedStyle(document.documentElement).getPropertyValue('--acc-d').trim().split(/\s+/).join(',');
 			const link = /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel="icon"]'));
 			if (link && rgb) link.href = favicon(`rgb(${rgb})`);
+		};
+		// Every element has its own colour transition, so a theme change would ripple at
+		// different speeds. Instead every colour on the screen eases together, the same way.
+		// The first paint just applies.
+		const apply = () => {
+			calm(set, themed);
+			themed = true;
 		};
 		apply();
 		mq.addEventListener('change', apply);
@@ -215,7 +256,7 @@
 
 	<main class="content">
 		{#key page.url.pathname}
-			<div class="view">{@render children()}</div>
+			<div class="view" style:--from={slideFrom}>{@render children()}</div>
 		{/key}
 	</main>
 </div>
@@ -431,7 +472,16 @@
 	.view {
 		max-width: var(--content-max);
 		margin: 0 auto;
-		animation: fade-in var(--dur-base) var(--ease-out) both;
+	}
+	/* Each page arrives from the side of the tab you picked (or just fades, on first load). */
+	.view {
+		animation: page-in var(--dur-slow) var(--ease-out) both;
+	}
+	@keyframes page-in {
+		from {
+			opacity: 0;
+			translate: calc(var(--from, 0) * 24px) 0;
+		}
 	}
 
 	/* Not enough room for two screens: the notes cover the page instead. */

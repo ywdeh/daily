@@ -6,7 +6,7 @@
 	import { getHub, parseGoal, MOOD_ACCENT } from '#lib/hub.svelte.js';
 	import { menu } from '#lib/contextmenu.svelte.js';
 	import { isSealed, unseal, reseal } from '#lib/seal.svelte.js';
-	import { DUR, ease } from '#lib/motion.js';
+	import { DUR, ease, rowIn, rowOut } from '#lib/motion.js';
 	import { toast } from '#lib/toasts.svelte.js';
 	import { addDays, diffDays, fromKey, greeting, weekOf, weekdaysMin } from '#lib/dates.js';
 	import { t, plural, locale } from '#lib/i18n.svelte.js';
@@ -289,13 +289,13 @@
 			</form>{/if}
 
 			<ul>
-				{#each routines as r (r.id)}
+				{#each routines as r, i (r.id)}
 					{@const done = hub.isDone(r.id, day)}
 					{@const streak = hub.streak(r)}
 					{@const goal = r.goal ?? 1}
 					{@const n = hub.count(r.id, day)}
 					{@const press = (/** @type {MouseEvent} Counted: click adds one, shift-click takes one off. */ e) => (goal > 1 ? (e?.shiftKey ? removeOne(r.id) : addOne(r.id)) : toggleRoutine(r.id))}
-					<li class="row" class:done class:placeholder={hub.placeholders} use:menu={() => routineMenu(r, done)} animate:flip={{ duration: DUR.base, easing: ease }} transition:slide={{ duration: DUR.base, easing: ease }}>
+					<li class="row" class:done class:placeholder={hub.placeholders} use:menu={() => routineMenu(r, done)} animate:flip={{ duration: DUR.base, easing: ease }} in:rowIn={{ swap: hub.placeholders || hub.routines.length === 1, first: i === 0 }} out:rowOut={{ swap: hub.placeholders, first: i === 0 }}>
 						<!-- Same checkbox and same full-width name for both kinds; counted ones just fill up. -->
 						<Checkbox checked={done} {goal} count={n} label={r.title} disabled={isFuture || sealed} onchange={press} />
 						<button class="row-title" onclick={press} disabled={isFuture || sealed}>

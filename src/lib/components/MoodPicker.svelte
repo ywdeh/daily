@@ -43,10 +43,6 @@
 	button:hover:not(:disabled) {
 		color: var(--c-accent);
 	}
-	/* Sick isn't part of the rough → perfect scale, so it stands a little apart. */
-	button[data-accent='plum'] {
-		margin-right: var(--space-2);
-	}
 	button::after {
 		content: '';
 		position: absolute;
@@ -73,9 +69,6 @@
 		}
 		button {
 			font-size: var(--text-md);
-		}
-		button[data-accent='plum'] {
-			margin-right: var(--space-1);
 		}
 	}
 </style>

@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { SESSION_COOKIE, sessionAccount } from '#lib/server/store.js';
 
-const PUBLIC_PATHS = ['/login', '/favicon.svg', '/grain.png', '/robots.txt'];
+const PUBLIC_PATHS = ['/access', '/favicon.svg', '/grain.png', '/robots.txt'];
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
@@ -17,7 +17,7 @@ export async function handle({ event, resolve }) {
 				headers: { 'content-type': 'application/json' }
 			});
 		}
-		redirect(303, '/login');
+		redirect(303, '/access');
 	}
 
 	const response = await resolve(event);

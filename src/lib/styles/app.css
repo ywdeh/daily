@@ -35,8 +35,10 @@ input, textarea, [contenteditable='true'], .copy {
 img, svg { display: block; max-width: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
 input, textarea { text-transform: none; }
-button { cursor: pointer; background: none; border: 0; padding: 0; }
-button:disabled { cursor: default; }
+button { background: none; border: 0; padding: 0; }
+/* The plain arrow everywhere, like a desktop app: no hand on buttons and links, no text
+   cursor over words or in fields. Only the handles you drag show what they do. */
+*, *::before, *::after { cursor: default; }
 ul, ol { list-style: none; padding: 0; }
 a { color: inherit; text-decoration: none; }
 ::placeholder { text-transform: lowercase; color: var(--c-text-3); }

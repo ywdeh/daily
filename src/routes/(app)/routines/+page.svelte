@@ -1,8 +1,8 @@
 <script>
 	import { flip } from 'svelte/animate';
-	import { slide } from 'svelte/transition';
+	import { fade, slide } from 'svelte/transition';
 	import { getHub, ALL_DAYS, parseGoal } from '#lib/hub.svelte.js';
-	import { DUR, ease } from '#lib/motion.js';
+	import { DUR, ease, rowIn, rowOut } from '#lib/motion.js';
 	import { toast } from '#lib/toasts.svelte.js';
 	import { formatShort, WEEK_ORDER, weekdaysShort } from '#lib/dates.js';
 	import { t, plural } from '#lib/i18n.svelte.js';
@@ -115,7 +115,8 @@
 			class:dragging={dragIndex === i}
 			class:over={overIndex === i && dragIndex !== i}
 			animate:flip={{ duration: DUR.base, easing: ease }}
-			transition:slide={{ duration: DUR.base, easing: ease }}
+			in:rowIn={{ swap: hub.placeholders || hub.routines.length === 1, first: i === 0 }}
+			out:rowOut={{ swap: hub.placeholders, first: i === 0 }}
 			ondragover={(e) => {
 				e.preventDefault();
 				overIndex = i;
@@ -123,6 +124,7 @@
 			ondrop={() => drop(i)}
 		>
 			{#if !hub.placeholders}<button
+				transition:fade={{ duration: DUR.base, easing: ease }}
 				class="grip"
 				draggable="true"
 				ondragstart={(e) => {
@@ -171,17 +173,17 @@
 
 			<!-- Placeholders have no history yet, and can't be deleted: they go once you add your own. -->
 			{#if !hub.placeholders}
-				<div class="heat" aria-label={t('Last 4 weeks')}>
+				<div class="heat" aria-label={t('Last 4 weeks')} transition:fade={{ duration: DUR.base, easing: ease }}>
 					{#each hub.history(r, 28) as h (h.key)}
 						<span class="cell {h.s}" data-tip={cellTip(h)}></span>
 					{/each}
 				</div>
 
-				<span class="streak tabular" class:hot={streak >= 2} data-tip={t('{n} {days} in a row', { n: streak, days: plural(streak, 'day', 'days') })}>
+				<span class="streak tabular" class:hot={streak >= 2} transition:fade={{ duration: DUR.base, easing: ease }} data-tip={t('{n} {days} in a row', { n: streak, days: plural(streak, 'day', 'days') })}>
 					<Icon name="flame" />{streak}
 				</span>
 
-				<button class="icon-btn danger on-hover" onclick={() => remove(r)} aria-label={t('Delete routine')}><Icon name="trash" /></button>
+				<button class="icon-btn danger on-hover" transition:fade={{ duration: DUR.base, easing: ease }} onclick={() => remove(r)} aria-label={t('Delete routine')}><Icon name="trash" /></button>
 			{/if}
 		</li>
 	{:else}
@@ -350,9 +352,8 @@
 	}
 	/* No checkboxes here to line the plus up with: the pill shares the rows' hover edge. */
 	.add {
-		margin-left: calc(var(--space-4) * -1);
-		max-width: 760px;
-		margin-bottom: var(--space-6);
+		/* Same edges as the rows below it. */
+		margin: 0 calc(var(--space-4) * -1) var(--space-6);
 	}
 
 	@container page (max-width: 820px) {
