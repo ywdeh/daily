@@ -1,7 +1,5 @@
 declare global {
-	/** From package.json, put in at build time (vite.config.js). */
-	const __APP_VERSION__: string;
-	/** When this build was made, as an ISO date. */
+	/** When this build was made, as an ISO date (vite.config.js). */
 	const __BUILT_AT__: string;
 
 	namespace App {

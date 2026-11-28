@@ -17,14 +17,16 @@
 	$effect(() => {
 		here = true;
 	});
-	const updated = $derived(
-		new Date(__BUILT_AT__).toLocaleString(locale(), {
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			...(here ? { hour: '2-digit', minute: '2-digit' } : {})
-		})
-	);
+	/** 28 november, 2026 (09:24 am) */
+	const updated = $derived.by(() => {
+		const at = new Date(__BUILT_AT__);
+		const part = Object.fromEntries(
+			new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(at).map((p) => [p.type, p.value])
+		);
+		const date = `${part.day} ${part.month}, ${part.year}`.toLowerCase();
+		if (!here) return date;
+		return `${date} (${at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }).toLowerCase()})`;
+	});
 
 	const hub = getHub();
 	const guest = $derived(hub.account.guest);
@@ -267,7 +269,7 @@
 
 		<div class="field">
 			<span class="field-name">{t('Version')}</span>
-			<span class="value"><span class="tabular">{__APP_VERSION__}</span>; {updated}</span>
+			<span class="value tabular">{updated}</span>
 		</div>
 	</section>
 </div>

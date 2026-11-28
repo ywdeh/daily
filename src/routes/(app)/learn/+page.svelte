@@ -80,6 +80,28 @@
 		if (cur > 0) requestAnimationFrame(scrollToCurrent);
 	});
 
+	/**
+	 * How far down the thread you've come: to the middle of where you are now (or of the
+	 * last thing done, once the course is finished). Kept up as the path reflows.
+	 */
+	let pathEl = $state();
+	let reached = $state(0);
+	$effect(() => {
+		if (!pathEl) return;
+		cur; // re-measure when you move along
+		const measure = () => {
+			const mark = pathEl.querySelector('.node.current .mark') ?? [...pathEl.querySelectorAll('.node.done .mark')].at(-1);
+			if (!mark) return (reached = 0);
+			const a = pathEl.getBoundingClientRect();
+			const b = mark.getBoundingClientRect();
+			reached = Math.max(0, b.top + b.height / 2 - a.top);
+		};
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(pathEl);
+		return () => ro.disconnect();
+	});
+
 	const preview = (lesson) => lesson.items.slice(0, 3).map((i) => i.sr).join(', ');
 	/** The others on the path: who is working on which lesson right now. */
 	const here = (id) => hub.people.filter((p) => p.lesson === id && p.lessons > 0);
@@ -139,7 +161,7 @@
 	</header>
 
 	<!-- One path, top to bottom: what you've done fades above, what's next waits below. -->
-	<ol class="path">
+	<ol class="path" bind:this={pathEl} style:--reached="{reached}px">
 		{#each UNITS as u, ui (u.id)}
 			{#if ui === 0 || UNITS[ui - 1].level !== u.level}
 				{@const lv = LEVELS[u.level]}
@@ -210,7 +232,13 @@
 		bottom: var(--space-4);
 		width: 2px;
 		border-radius: 1px;
-		background: var(--c-surface-hover);
+		/* The stretch you've walked is in the accent, from the top down to where you are. */
+		--walked: max(0px, calc(var(--reached, 0px) - var(--space-4)));
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--c-accent) 60%, var(--c-bg)) var(--walked),
+			var(--c-surface-hover) var(--walked)
+		);
 		/* Comes out of nothing and trails off, rather than starting and stopping on a hard edge. */
 		mask-image: linear-gradient(to bottom, transparent, #000 120px, #000 calc(100% - 160px), transparent);
 	}
@@ -295,9 +323,12 @@
 	/* Behind you and ahead of you: quiet. Hover brings the past back to read. */
 	.unit.past .section-title,
 	.unit.past .en,
-	.unit.past .section-sub,
-	.node.done .row-title {
+	.unit.past .section-sub {
 		color: var(--c-text-3);
+	}
+	/* Done, like a ticked routine: tinted with the accent. */
+	.node.done .row-title {
+		color: color-mix(in srgb, var(--c-accent) 55%, var(--c-text-3));
 	}
 	.unit.ahead .section-title,
 	.unit.ahead .en {
