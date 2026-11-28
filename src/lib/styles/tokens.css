@@ -128,28 +128,41 @@
 /* ---- Accent ----
    Worked out on every element that carries data-accent, not just the page, so a mood
    day, a swatch or someone else's dot can each wear its own colour with var(--c-accent). */
+/*
+ * Shade and light, as a painter does: an accent going into shadow turns a little cooler
+ * (its hue toward blue), and one catching the light a little warmer (toward a warm
+ * yellow), keeping its colour instead of going grey or white. How far it turns follows
+ * how far it is from there: sin() of the gap is positive one way round the wheel and
+ * negative the other, and small when it's nearly there already. At night what's passed
+ * or quiet sinks into the shade; by day, on paper, it fades into the light.
+ */
 :root,
 [data-accent] {
 	--acc: var(--acc-d);
 	--c-accent: rgb(var(--acc));
-	/* Everything else is mixed from --c-accent, so when it eases (see "Changing theme"
+	/* Everything else is made from --c-accent, so when it eases (see "Changing theme"
 	   below) the whole family eases with it. */
-	--c-accent-hover: color-mix(in srgb, var(--c-accent) 80%, white);
+	--c-accent-hover: oklch(from var(--c-accent) calc(l + (1 - l) * 0.22) c calc(h + 10 * sin((82 - h) * 1deg)));
 	--c-accent-soft: color-mix(in srgb, var(--c-accent) 14%, transparent);
 	--c-accent-line: color-mix(in srgb, var(--c-accent) 32%, transparent);
 	--c-accent-field: color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)); /* a field you're typing in */
-	--c-accent-done: color-mix(in srgb, var(--c-accent) 55%, var(--c-text-3)); /* words of something done */
-	--c-accent-name: color-mix(in srgb, var(--c-accent) 75%, var(--c-text-3)); /* a person's name, beside their dot */
-	--c-accent-dim: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg)); /* lines and marks you've passed */
-	--c-on-accent: color-mix(in srgb, var(--c-accent) 14%, #0c0e0b);
-	--heat-1: color-mix(in srgb, var(--c-accent) 22%, var(--c-bg));
-	--heat-2: color-mix(in srgb, var(--c-accent) 50%, var(--c-bg));
+	--c-accent-done: color-mix(in oklab, var(--c-accent) 55%, var(--c-text-3)); /* words of something done */
+	--c-accent-name: color-mix(in oklab, var(--c-accent) 75%, var(--c-text-3)); /* a person's name, beside their dot */
+	/* Lines and marks you've passed, and the heat of a busy day: into the shade. */
+	--c-accent-dim: oklch(from var(--c-accent) calc(l * 0.66) calc(c * 0.9) calc(h + 18 * sin((245 - h) * 1deg)));
+	--heat-1: oklch(from var(--c-accent) calc(l * 0.34) calc(c * 0.6) calc(h + 24 * sin((245 - h) * 1deg)));
+	--heat-2: oklch(from var(--c-accent) calc(l * 0.56) calc(c * 0.85) calc(h + 18 * sin((245 - h) * 1deg)));
+	--c-on-accent: oklch(from var(--c-accent) 0.2 calc(c * 0.4) calc(h + 24 * sin((245 - h) * 1deg)));
 }
-/* Day: the accent darkens for contrast on paper. */
+/* Day: the accent darkens for contrast on paper. Its hover sinks into the shade; what's
+   passed or quiet fades toward the paper, into the light. */
 :root[data-theme='light'],
 [data-theme='light'] [data-accent] {
 	--acc: var(--acc-l);
-	--c-accent-hover: color-mix(in srgb, var(--c-accent) 82%, black);
+	--c-accent-hover: oklch(from var(--c-accent) calc(l * 0.84) c calc(h + 12 * sin((245 - h) * 1deg)));
+	--c-accent-dim: oklch(from var(--c-accent) calc(l + (1 - l) * 0.4) calc(c * 0.85) calc(h + 12 * sin((82 - h) * 1deg)));
+	--heat-1: oklch(from var(--c-accent) calc(l + (1 - l) * 0.75) calc(c * 0.5) calc(h + 14 * sin((82 - h) * 1deg)));
+	--heat-2: oklch(from var(--c-accent) calc(l + (1 - l) * 0.45) calc(c * 0.8) calc(h + 12 * sin((82 - h) * 1deg)));
 	--c-accent-soft: color-mix(in srgb, var(--c-accent) 12%, transparent);
 	--c-accent-line: color-mix(in srgb, var(--c-accent) 35%, transparent);
 	--c-on-accent: #f3f5ef;
