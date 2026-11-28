@@ -39,8 +39,6 @@
 		{ v: 'dark', l: 'Night' },
 		{ v: 'light', l: 'Day' }
 	];
-	/** Dynamic's colours through the day, night to evening (see dayAccent). */
-	const DAY = ['plum', 'amber', 'wheat', 'sage', 'sky'];
 	const ACCENTS = [
 		{ v: 'mood', l: 'Dynamic' }, // follows the time of day
 		{ v: 'sage', l: 'Sage' },
@@ -210,14 +208,13 @@
 				{#each ACCENTS as a}
 					<button
 						class="swatch"
+						class:cycle={a.v === 'mood'}
 						data-accent={a.v === 'mood' ? hub.dayAccent : a.v}
 						role="radio"
 						aria-checked={hub.data.settings.accent === a.v}
 						onclick={() => (hub.data.settings.accent = a.v)}
 					>
-						<span class="dot">
-							{#if a.v === 'mood'}{#each DAY as d}<span class="day" data-accent={d}></span>{/each}{/if}
-						</span>{t(a.l)}
+						<span class="dot"></span>{t(a.l)}
 					</button>
 				{/each}
 			</div>
@@ -374,36 +371,37 @@
 		background: var(--c-accent);
 	}
 	/*
-	 * Dynamic: the dot goes round the day's colours, each resting a moment. The first sits
-	 * underneath; each next one fades in on top, and at the end they all fade back off it,
-	 * so the dot never dims between two colours.
+	 * Dynamic goes round the day's colours, night to evening (see dayAccent), each resting
+	 * a moment. It's the swatch's own accent that moves, so its dot, its name and its tint
+	 * all change together.
 	 */
-	.dot:has(.day) {
-		position: relative;
-		overflow: hidden;
+	.cycle {
+		--k1: var(--plum-d);
+		--k2: var(--amber-d);
+		--k3: var(--wheat-d);
+		--k4: var(--sage-d);
+		--k5: var(--sky-d);
+		animation: day-round 10s ease-in-out infinite;
 	}
-	.day {
-		position: absolute;
-		inset: 0;
-		background: var(--c-accent);
-		opacity: 0;
-		animation: 15s linear infinite;
+	:global([data-theme='light']) .cycle {
+		--k1: var(--plum-l);
+		--k2: var(--amber-l);
+		--k3: var(--wheat-l);
+		--k4: var(--sage-l);
+		--k5: var(--sky-l);
 	}
-	.day:first-child {
-		opacity: 1;
+	@keyframes day-round {
+		0%, 14% { --c-accent: rgb(var(--k1)); }
+		20%, 34% { --c-accent: rgb(var(--k2)); }
+		40%, 54% { --c-accent: rgb(var(--k3)); }
+		60%, 74% { --c-accent: rgb(var(--k4)); }
+		80%, 94% { --c-accent: rgb(var(--k5)); }
+		100% { --c-accent: rgb(var(--k1)); }
 	}
-	.day:nth-child(2) { animation-name: day-2; }
-	.day:nth-child(3) { animation-name: day-3; }
-	.day:nth-child(4) { animation-name: day-4; }
-	.day:nth-child(5) { animation-name: day-5; }
-	@keyframes day-2 { 0%, 20% { opacity: 0; } 24%, 96% { opacity: 1; } 100% { opacity: 0; } }
-	@keyframes day-3 { 0%, 40% { opacity: 0; } 44%, 96% { opacity: 1; } 100% { opacity: 0; } }
-	@keyframes day-4 { 0%, 60% { opacity: 0; } 64%, 96% { opacity: 1; } 100% { opacity: 0; } }
-	@keyframes day-5 { 0%, 80% { opacity: 0; } 84%, 96% { opacity: 1; } 100% { opacity: 0; } }
 	/* Kept still: just the colour it is now. */
 	@media (prefers-reduced-motion: reduce) {
-		.day {
-			display: none;
+		.cycle {
+			animation: none;
 		}
 	}
 	@container page (max-width: 760px) {

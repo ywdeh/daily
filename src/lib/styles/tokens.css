@@ -156,20 +156,34 @@
 }
 
 /* Channels per accent: night (-d) and day (-l). Clear, slightly cool colours: lively
-   without shouting, every one still a soft pastel at night and readable on paper by day. */
+   without shouting, every one still a soft pastel at night and readable on paper by day.
+   Named on the root, so something can also reach one without wearing it (Dynamic's swatch
+   going round the day). */
+:root {
+	--sage-d: 148 212 164; --sage-l: 44 118 76;
+	--lichen-d: 116 206 202; --lichen-l: 18 112 112;
+	--petal-d: 236 158 182; --petal-l: 170 56 100;
+	--wheat-d: 230 204 128; --wheat-l: 132 98 10;
+	--iris-d: 168 160 242; --iris-l: 84 70 186;
+	/* The mood scale, rough → perfect: ember, amber, wheat, sage, sky. Sick is plum, off to the side. */
+	--ember-d: 240 126 132; --ember-l: 178 44 56;
+	--amber-d: 242 170 100; --amber-l: 164 82 6;
+	--sky-d: 124 196 248; --sky-l: 14 102 180;
+	--plum-d: 200 144 246; --plum-l: 122 50 182;
+	/* No colour: someone who hasn't said how their day is. */
+	--none-d: 113 113 122; --none-l: 133 133 142;
+}
 :root,
-[data-accent='sage'] { --acc-d: 148 212 164; --acc-l: 44 118 76; }
-[data-accent='lichen'] { --acc-d: 116 206 202; --acc-l: 18 112 112; }
-[data-accent='petal'] { --acc-d: 236 158 182; --acc-l: 170 56 100; }
-[data-accent='wheat'] { --acc-d: 230 204 128; --acc-l: 132 98 10; }
-[data-accent='iris'] { --acc-d: 168 160 242; --acc-l: 84 70 186; }
-/* The mood scale, rough → perfect: ember, amber, wheat, sage, sky. Sick is plum, off to the side. */
-[data-accent='ember'] { --acc-d: 240 126 132; --acc-l: 178 44 56; }
-[data-accent='amber'] { --acc-d: 242 170 100; --acc-l: 164 82 6; }
-[data-accent='sky'] { --acc-d: 124 196 248; --acc-l: 14 102 180; }
-[data-accent='plum'] { --acc-d: 200 144 246; --acc-l: 122 50 182; }
-/* No colour: someone who hasn't said how their day is. */
-[data-accent='none'] { --acc-d: 113 113 122; --acc-l: 133 133 142; }
+[data-accent='sage'] { --acc-d: var(--sage-d); --acc-l: var(--sage-l); }
+[data-accent='lichen'] { --acc-d: var(--lichen-d); --acc-l: var(--lichen-l); }
+[data-accent='petal'] { --acc-d: var(--petal-d); --acc-l: var(--petal-l); }
+[data-accent='wheat'] { --acc-d: var(--wheat-d); --acc-l: var(--wheat-l); }
+[data-accent='iris'] { --acc-d: var(--iris-d); --acc-l: var(--iris-l); }
+[data-accent='ember'] { --acc-d: var(--ember-d); --acc-l: var(--ember-l); }
+[data-accent='amber'] { --acc-d: var(--amber-d); --acc-l: var(--amber-l); }
+[data-accent='sky'] { --acc-d: var(--sky-d); --acc-l: var(--sky-l); }
+[data-accent='plum'] { --acc-d: var(--plum-d); --acc-l: var(--plum-l); }
+[data-accent='none'] { --acc-d: var(--none-d); --acc-l: var(--none-l); }
 
 /* ---- Changing theme ----
    The colours are registered as real colours, so the browser can ease the tokens
