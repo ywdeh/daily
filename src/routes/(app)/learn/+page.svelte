@@ -219,7 +219,7 @@
 					{:else}
 						<li>
 							<button class="row node {n.state}" disabled={n.state === 'locked'} onclick={() => run(n)}>
-								<span class="mark"><Icon name={n.state === 'done' ? 'check' : n.state === 'new' ? 'plus' : n.kind === 'test' ? 'flag' : 'lock'} /></span>
+								<span class="mark">{#if n.state === 'done'}<Icon name="check" size={16} stroke={2.5} />{:else}<Icon name={n.state === 'new' ? 'plus' : n.kind === 'test' ? 'flag' : 'lock'} />{/if}</span>
 								<span class="row-title">{n.title}</span>
 								{#each n.kind === 'lesson' ? here(n.id) : [] as p (p.name)}
 									<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
@@ -388,11 +388,17 @@
 		transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 		color: var(--c-text-3);
 	}
-	/* Done: a filled-in circle in the accent, its tick on it, so the walked stretch reads
-	   as filled in, not just greyed out. */
+	/* Done: a small solid bead of the accent on the walked line, its tick cut into it. The
+	   colour lives in the beads and the line; the titles step back to quiet grey. */
 	.node.done .mark {
-		background: color-mix(in srgb, var(--c-accent) 30%, var(--c-bg));
-		color: var(--c-accent);
+		width: 24px;
+		height: 24px;
+		margin: 0 6px; /* same 36px slot, so it stays on the thread and the titles stay put */
+		background: var(--c-accent);
+		color: var(--c-on-accent);
+	}
+	.node.done .row-title {
+		color: var(--c-text-2);
 	}
 	/*
 	 * Hovered, a row lights up from its title on: the thread and the mark on it stay
@@ -423,7 +429,7 @@
 	}
 	.row.node.done:not(:disabled):hover .mark,
 	.row.node.done:focus-visible .mark {
-		background: color-mix(in srgb, var(--c-accent) 40%, var(--c-bg));
+		background: var(--c-accent-hover);
 	}
 	.again {
 		font-size: var(--text-md);
