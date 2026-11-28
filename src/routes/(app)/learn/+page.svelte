@@ -1,3 +1,13 @@
+<script module>
+	/**
+	 * The session open when you left Learn for another tab, with how far you'd got in it.
+	 * Kept out here, outside the page, so coming back picks it up where you left it.
+	 * @type {any}
+	 */
+	let kept = null;
+	let sessionKey = 0;
+</script>
+
 <script>
 	import { tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -19,8 +29,9 @@
 	const due = $derived(dueItems(learn, hub.today).length);
 
 	/** @type {null | { key: number, mode: 'lesson' | 'test' | 'practice', title: string, tip?: string, steps: any[], finish: (r: any) => void, next?: number }} */
-	let session = $state(null);
-	let sessionKey = 0;
+	let session = $state.raw(kept);
+	/** Open a session (or close it, with null), and remember it for when you come back. */
+	const setSession = (s) => (session = kept = s);
 
 	const pathIndex = (kind, id) => PATH.findIndex((n) => n.kind === kind && n.id === id);
 	const nodeState = (i) => stepState(learn, i, cur);
@@ -34,7 +45,7 @@
 	function startLesson(id) {
 		const lesson = LESSON[id];
 		const i = pathIndex('lesson', id);
-		session = {
+		setSession({
 			key: ++sessionKey,
 			mode: 'lesson',
 			title: t(lesson.title),
@@ -42,11 +53,11 @@
 			steps: lessonSteps(id, learn, hub.today),
 			finish: () => hub.finishLesson(id),
 			next: i + 1
-		};
+		});
 	}
 
 	function startTest(unitId) {
-		session = {
+		setSession({
 			key: ++sessionKey,
 			mode: 'test',
 			title: t('checkpoint: {unit}', { unit: t(UNIT[unitId].en) }),
@@ -54,22 +65,22 @@
 			steps: testSteps(unitId),
 			finish: (r) => r.passed && hub.passCheckpoint(unitId),
 			next: pathIndex('test', unitId) + 1
-		};
+		});
 	}
 
 	function startPractice() {
-		session = { key: ++sessionKey, mode: 'practice', title: t('practice'), steps: practiceSteps(learn, hub.today), finish: () => hub.finishPractice() };
+		setSession({ key: ++sessionKey, mode: 'practice', title: t('practice'), steps: practiceSteps(learn, hub.today), finish: () => hub.finishPractice() });
 	}
 
 	function open(i) {
 		const node = PATH[i];
-		if (!node) return (session = null);
+		if (!node) return setSession(null);
 		if (node.kind === 'lesson') startLesson(node.id);
 		else startTest(node.id);
 	}
 
 	async function leave() {
-		session = null;
+		setSession(null);
 		await tick();
 		scrollToCurrent();
 	}
@@ -81,7 +92,8 @@
 	// Arriving here: start already at where you are, in one jump before the page shows,
 	// so the page's own slide-in is the only movement (no scrolling down while it slides).
 	afterNavigate(() => {
-		if (cur > 0) scrollToCurrent('instant');
+		if (session) window.scrollTo(0, 0);
+		else if (cur > 0) scrollToCurrent('instant');
 	});
 
 	/**
@@ -157,7 +169,13 @@
 
 {#if session}
 	{#key session.key}
+		{@const s = session}
 		<LessonPlayer
+			resume={s.progress}
+			onsuspend={(p) => {
+				// Still the open session (not one you just closed or replaced): keep your place.
+				if (kept === s) s.progress = p;
+			}}
 			steps={session.steps}
 			mode={session.mode}
 			title={session.title}

@@ -11,6 +11,7 @@
 	import { toast } from '#lib/toasts.svelte.js';
 	import { glide } from '#lib/glide.js';
 	import { ctx, openMenu } from '#lib/contextmenu.svelte.js';
+	import { shortcuts } from '#lib/shortcuts.js';
 	import { i18n, t } from '#lib/i18n.svelte.js';
 	import ContextMenu from '#lib/components/ContextMenu.svelte';
 	import NotesPanel from '#lib/components/NotesPanel.svelte';
@@ -104,7 +105,7 @@
 	// ---- Shortcuts ----
 	function onKeydown(e) {
 		// A page that handles a key itself (a lesson uses 1–4 for answers) prevents it first.
-		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ctx.open) return;
+		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ctx.open || shortcuts.paused) return;
 		// Keys can come from the window itself (nothing focused), which isn't an element.
 		const el = e.target instanceof Element ? e.target : null;
 		if (el?.closest('input, textarea, select, [contenteditable="true"]')) return;

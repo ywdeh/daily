@@ -1,5 +1,5 @@
 <script>
-	import { untrack } from 'svelte';
+	import { untrack, onDestroy } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { getHub } from '#lib/hub.svelte.js';
 	import { check, clean, speak, INTERVALS, PASS } from '#lib/learn/engine.js';
@@ -7,6 +7,10 @@
 	import { t, i18n } from '#lib/i18n.svelte.js';
 	import { glossed } from '#lib/learn/words.js';
 	import { sfx } from '#lib/sfx.js';
+	import { pauseShortcuts } from '#lib/shortcuts.js';
+
+	// The lesson has the keyboard: the app's shortcuts (n, number keys, notes) wait until it closes.
+	$effect(pauseShortcuts);
 
 	/** A meaning in the interface language. The Cyrillic unit's Latin readings stay as they are. */
 	const mean = (item, text = item.en) => (item.read ? text : t(text));
@@ -23,34 +27,46 @@
 	 *   tip?: string,
 	 *   oncomplete: (r: { right: number, total: number, passed: boolean }) => void,
 	 *   onexit: () => void,
-	 *   onnext?: () => void
+	 *   onnext?: () => void,
+	 *   resume?: any,
+	 *   onsuspend?: (progress: any) => void
 	 * }}
 	 */
-	let { steps, mode, title, tip = '', oncomplete, onexit, onnext } = $props();
+	let { steps, mode, title, tip = '', oncomplete, onexit, onnext, resume, onsuspend } = $props();
 
 	const hub = getHub();
 	const testing = $derived(mode === 'test');
 
+	// Where you were, if you left this session for another tab and came back (see onsuspend).
 	// svelte-ignore state_referenced_locally
-	let queue = $state(steps.map((s, i) => ({ ...s, key: i, again: false })));
-	let pos = $state(0);
+	const was = resume ?? {};
+	// svelte-ignore state_referenced_locally
+	let queue = $state(was.queue ?? steps.map((s, i) => ({ ...s, key: i, again: false })));
+	let pos = $state(was.pos ?? 0);
 	/** Questions answered right the first time, out of all questions asked (intros aside). */
-	let right = $state(0);
-	let asked = $state(0);
-	let finished = $state(false);
-	let passed = $state(false);
+	let right = $state(was.right ?? 0);
+	let asked = $state(was.asked ?? 0);
+	let finished = $state(was.finished ?? false);
+	let passed = $state(was.passed ?? false);
 	// Shown once, for the tip the lesson opened with.
 	// svelte-ignore state_referenced_locally
-	let showTip = $state(!!tip);
+	let showTip = $state(was.showTip ?? !!tip);
 
 	/** @type {null | { result: 'right' | 'close' | 'wrong', answer: string }} */
-	let feedback = $state(null);
-	let typed = $state('');
+	let feedback = $state(was.feedback ?? null);
+	let typed = $state(was.typed ?? '');
 	/** @type {string[]} */
-	let built = $state([]); // tiles placed, by index into the step's tiles
+	let built = $state(was.built ?? []); // tiles placed, by index into the step's tiles
 	/** @type {number[]} */
-	let usedTiles = $state([]);
-	let chosen = $state(/** @type {string | null} */ (null));
+	let usedTiles = $state(was.usedTiles ?? []);
+	let chosen = $state(/** @type {string | null} */ (was.chosen ?? null));
+	/** The word just introduced when you left: not said aloud again on the way back. */
+	let heard = was.pos;
+
+	// Leaving the page mid-session (another tab) hands everything back, to pick up later.
+	onDestroy(() =>
+		onsuspend?.($state.snapshot({ queue, pos, right, asked, finished, passed, showTip, feedback, typed, built, usedTiles, chosen, paired }))
+	);
 
 	const step = $derived(queue[pos]);
 	const progress = $derived(finished ? 1 : pos / queue.length);
@@ -71,9 +87,10 @@
 	// Meeting a word is what puts it in your review boxes, and you hear it straight away.
 	$effect(() => {
 		const item = step?.kind === 'intro' ? step.item : null;
-		const aloud = sound && !showTip;
+		const aloud = sound && !showTip && untrack(() => pos) !== heard;
 		if (!item) return;
 		untrack(() => {
+			heard = undefined;
 			hub.meetItem(item.id);
 			if (aloud) say(item.sr, true);
 		});
@@ -81,7 +98,7 @@
 
 	// Match round: tap a Serbian word, then its meaning.
 	let left = $state(/** @type {string | null} */ (null));
-	let paired = $state(/** @type {string[]} */ ([]));
+	let paired = $state(/** @type {string[]} */ (was.paired ?? []));
 	let miss = $state(/** @type {string | null} */ (null));
 	const matchRight = $derived(step?.kind === 'match' ? shuffled(step.items ?? [], step.key) : []);
 	function shuffled(items, seed) {
@@ -288,8 +305,6 @@
 			else if (matchRight[n - items.length]) tapRight(matchRight[n - items.length].id);
 		} else if (step?.kind === 'type' && !feedback && e.key.length === 1 && field) {
 			field.focus(); // a stray click took focus away: typing still lands in the answer
-		} else if (/^[0-9]$/.test(e.key)) {
-			e.preventDefault(); // keep the page shortcuts quiet mid-lesson
 		}
 	}
 
