@@ -9,23 +9,31 @@
 	import { t, LANGS, locale } from '#lib/i18n.svelte.js';
 
 	/**
-	 * When this version went live (the build), in the interface language and your own
-	 * time zone. The server doesn't know your time zone, so the time joins once the page
-	 * is running here.
+	 * When this version went live (the build), in the interface language, and how long
+	 * ago that was. How long ago depends on the clock here, so it joins once the page is
+	 * running in your browser, and keeps counting while you look.
 	 */
-	let here = $state(false);
+	let now = $state(0);
 	$effect(() => {
-		here = true;
+		now = Date.now();
+		const timer = setInterval(() => (now = Date.now()), 30_000);
+		return () => clearInterval(timer);
 	});
-	/** 28 november, 2026 (09:24 am) */
+	/** 28 november, 2026 (30m ago) */
 	const updated = $derived.by(() => {
 		const at = new Date(__BUILT_AT__);
 		const part = Object.fromEntries(
 			new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(at).map((p) => [p.type, p.value])
 		);
 		const date = `${part.day} ${part.month}, ${part.year}`.toLowerCase();
-		if (!here) return date;
-		return `${date} (${at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }).toLowerCase()})`;
+		if (!now) return date;
+		const m = Math.max(0, Math.floor((now - at.getTime()) / 60_000));
+		const ago =
+			m < 1 ? t('just now')
+			: m < 60 ? t('{n}m ago', { n: m })
+			: m < 24 * 60 ? t('{n}h ago', { n: Math.floor(m / 60) })
+			: t('{n}d ago', { n: Math.floor(m / (24 * 60)) });
+		return `${date} (${ago})`;
 	});
 
 	const hub = getHub();

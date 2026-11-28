@@ -270,4 +270,8 @@ export const RU = {
 	"Serbian": "Сербский",
 	"A little every day": "Понемногу каждый день",
 	"About": "О приложении",
-	"Version": "Версия",};
+	"Version": "Версия",
+	"just now": "только что",
+	"{n}m ago": "{n} мин назад",
+	"{n}h ago": "{n} ч назад",
+	"{n}d ago": "{n} дн назад",};
