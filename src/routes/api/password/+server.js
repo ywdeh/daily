@@ -16,18 +16,18 @@ import {
 export async function POST({ request, cookies, locals, getClientAddress }) {
 	if (isGuest(locals.account)) return json({ error: 'The guest has no access code' }, { status: 400 });
 	const ip = getClientAddress();
-	const wait = lockoutMs(ip);
+	const wait = await lockoutMs(ip);
 	if (wait) return json({ error: `Too many attempts, try again in ${Math.ceil(wait / 1000)}s` }, { status: 429 });
 	const { current, next } = await request.json().catch(() => ({}));
-	if (!verifyPassword(locals.account, String(current ?? ''))) {
-		recordMiss(ip);
+	if (!(await verifyPassword(locals.account, String(current ?? '')))) {
+		await recordMiss(ip);
 		return json({ error: 'Current access code is wrong' }, { status: 401 });
 	}
-	clearMisses(ip);
+	await clearMisses(ip);
 	const err = passwordProblem(next);
 	if (err) return json({ error: err }, { status: 400 });
-	setPassword(locals.account, next); // signs this account out on every other device
-	cookies.set(SESSION_COOKIE, createSession(locals.account), {
+	await setPassword(locals.account, next); // signs this account out on every other device
+	cookies.set(SESSION_COOKIE, await createSession(locals.account), {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'strict',

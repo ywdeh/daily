@@ -1,5 +1,5 @@
 // What the others share with you: only a glance, never their tasks or notes.
-import { getState, isGuest, lastSeen, othersThan } from './store.js';
+import { getStates, isGuest, othersThan } from './store.js';
 import { PATH } from '#lib/learn/course.js';
 import { currentIndex } from '#lib/learn/engine.js';
 import { upgradeLearn } from '#lib/learn/progress.js';
@@ -10,14 +10,16 @@ const ACTIVE_MS = 5 * 60_000;
 /**
  * @typedef {{ name: string, mood: number | null, active: boolean, learnedToday: boolean,
  *   lessons: number, lesson: string | null, unit: string | null, streak: number }} Person
- * @returns {Person[]}
+ * @returns {Promise<Person[]>}
  */
-export function presence(me, today) {
-	if (!me || isGuest(me)) return []; // the shared guest sees no one, and no one sees it
+export async function presence(me, today) {
+	if (!me || isGuest(me)) return []; // the guest sees no one, and no one sees it
 	const day = /^\d{4}-\d{2}-\d{2}$/.test(today ?? '') ? today : todayKey();
-	return othersThan(me)
-		.map(({ id, name }) => {
-			const s = getState(id);
+	const others = await othersThan(me);
+	const states = await getStates(others.map((o) => o.id));
+	return others
+		.map(({ id, name, lastSeen }) => {
+			const s = states.get(id);
 			const learn = upgradeLearn(s?.learn ?? { done: {}, tests: {}, days: {} });
 			const i = currentIndex(learn);
 			const node = PATH[i];
@@ -26,7 +28,7 @@ export function presence(me, today) {
 			return {
 				name,
 				mood: s?.journal?.[day]?.mood ?? null,
-				active: Date.now() - lastSeen(id) < ACTIVE_MS,
+				active: Date.now() - lastSeen < ACTIVE_MS,
 				learnedToday: !!learn.days?.[day],
 				lessons: Object.keys(learn.done ?? {}).length,
 				lesson: node?.kind === 'lesson' ? node.id : null,

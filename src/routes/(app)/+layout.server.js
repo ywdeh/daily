@@ -1,11 +1,12 @@
 import { accountName, getState, isGuest } from '#lib/server/store.js';
 import { presence } from '#lib/server/presence.js';
 
-export function load({ locals }) {
-	return {
-		// Guest data lives in each visitor's browser, never here.
-		state: isGuest(locals.account) ? null : getState(locals.account),
-		account: { id: locals.account, name: accountName(locals.account), guest: isGuest(locals.account) },
-		people: presence(locals.account)
-	};
+export async function load({ locals }) {
+	const guest = isGuest(locals.account);
+	const [state, name, people] = await Promise.all([
+		guest ? null : getState(locals.account), // guest data lives in each visitor's browser, never here
+		accountName(locals.account),
+		presence(locals.account)
+	]);
+	return { state, account: { id: locals.account, name, guest }, people };
 }

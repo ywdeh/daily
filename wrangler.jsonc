@@ -1,0 +1,23 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Must match the Worker's name in the Cloudflare dashboard, or Workers Builds fails.
+	"name": "daily",
+	"compatibility_date": "2026-11-20",
+	// node:crypto, for checking access codes brought over from the old file storage.
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".svelte-kit/cloudflare"
+	},
+	"observability": { "enabled": true },
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "daily",
+			// Filled in after `npx wrangler d1 create daily` (see DEPLOY.md).
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"routes": [{ "pattern": "daily.hedwy.art", "custom_domain": true }]
+}
