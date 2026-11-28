@@ -421,7 +421,8 @@
 	.row.node:focus-visible .mark {
 		background: var(--c-surface-hover);
 	}
-	.node.done:hover .mark {
+	.row.node.done:not(:disabled):hover .mark,
+	.row.node.done:focus-visible .mark {
 		background: color-mix(in srgb, var(--c-accent) 40%, var(--c-bg));
 	}
 	.again {
