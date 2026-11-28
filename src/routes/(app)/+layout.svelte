@@ -73,8 +73,8 @@
 	// Number keys follow the tabs from left to right; the one after the last opens notes.
 	const NAV = [
 		{ href: '/', label: 'Today' },
-		{ href: '/routines', label: 'Routines' },
 		{ href: '/learn', label: 'Learn', key: 'l' },
+		{ href: '/routines', label: 'Routines' },
 		{ href: '/settings', label: 'Settings', key: ',' }
 	];
 	const NOTES_KEY = String(NAV.length + 1);
