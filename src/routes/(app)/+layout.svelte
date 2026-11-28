@@ -1,7 +1,7 @@
 <script>
 	import { onMount, tick, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { goto, onNavigate } from '$app/navigation';
+	import { goto, onNavigate, preloadData } from '$app/navigation';
 	import { Hub, setHub } from '#lib/hub.svelte.js';
 	import { connect } from '#lib/sync.svelte.js';
 	import { Panel } from '#lib/panel.svelte.js';
@@ -132,7 +132,17 @@
 		<!-- The one floating thing on the page: a small pill, not a full-width bar. -->
 		<nav class="pill has-glide" aria-label={t('Main')} use:glide={'[aria-current="page"]'}>
 			{#each NAV as item}
-				<a href={item.href} class="nav-item" aria-current={active(item.href) ? 'page' : undefined}>{t(item.label)}</a>
+				<!-- Buttons, not links: nothing to drag off by a quick click, no address shown on
+				     hover. The next page is still fetched as you point at it. -->
+				<button
+					class="nav-item"
+					aria-current={active(item.href) ? 'page' : undefined}
+					onpointerenter={() => preloadData(item.href)}
+					onfocus={() => preloadData(item.href)}
+					onclick={() => goto(item.href)}
+				>
+					{t(item.label)}
+				</button>
 			{/each}
 		</nav>
 
@@ -312,7 +322,7 @@
 	.nav-item:hover {
 		color: var(--c-text);
 	}
-	/* The highlight itself is the sliding .glide behind the links. */
+	/* The highlight itself is the sliding .glide behind the tabs. */
 	.nav-item[aria-current='page'] {
 		color: var(--c-text);
 	}

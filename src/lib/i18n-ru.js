@@ -266,6 +266,7 @@ export const RU = {
 	'A little every day': 'Понемногу каждый день',
 	About: 'О приложении',
 	Version: 'Версия',
+	Author: 'Автор',
 	'just now': 'только что',
 	'{n}m ago': '{n} {unit} назад',
 	'{n}h ago': '{n} {unit} назад',

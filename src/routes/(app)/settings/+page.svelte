@@ -280,6 +280,14 @@
 			<span class="field-name">{t('Version')}</span>
 			<span class="value tabular">{updated}</span>
 		</div>
+
+		<div class="field">
+			<span class="field-name">{t('Author')}</span>
+			<div class="field-value">
+				<!-- A button, like everything else here: opens the site in a new tab. -->
+				<button class="btn btn-soft" onclick={() => open('https://hedwy.art', '_blank', 'noopener')}>hedwy</button>
+			</div>
+		</div>
 	</section>
 </div>
 
