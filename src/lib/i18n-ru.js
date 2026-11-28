@@ -272,6 +272,6 @@ export const RU = {
 	"About": "О приложении",
 	"Version": "Версия",
 	"just now": "только что",
-	"{n}m ago": "{n} мин назад",
-	"{n}h ago": "{n} ч назад",
-	"{n}d ago": "{n} дн назад",};
+	"{n}m ago": "{n} {unit} назад",
+	"{n}h ago": "{n} {unit} назад",
+	"{n}d ago": "{n} {unit} назад",};

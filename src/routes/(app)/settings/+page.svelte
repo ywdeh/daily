@@ -6,7 +6,7 @@
 	import { glide } from '#lib/glide.js';
 	import { toast } from '#lib/toasts.svelte.js';
 	import { todayKey } from '#lib/dates.js';
-	import { t, LANGS, locale } from '#lib/i18n.svelte.js';
+	import { t, plural, LANGS, locale } from '#lib/i18n.svelte.js';
 
 	/**
 	 * When this version went live (the build), in the interface language, and how long
@@ -28,11 +28,14 @@
 		const date = `${part.day} ${part.month}, ${part.year}`.toLowerCase();
 		if (!now) return date;
 		const m = Math.max(0, Math.floor((now - at.getTime()) / 60_000));
+		// Short in English (30m ago), in full in Russian (30 минут назад).
+		const h = Math.floor(m / 60);
+		const d = Math.floor(m / (24 * 60));
 		const ago =
 			m < 1 ? t('just now')
-			: m < 60 ? t('{n}m ago', { n: m })
-			: m < 24 * 60 ? t('{n}h ago', { n: Math.floor(m / 60) })
-			: t('{n}d ago', { n: Math.floor(m / (24 * 60)) });
+			: m < 60 ? t('{n}m ago', { n: m, unit: plural(m, 'minute', 'minutes') })
+			: h < 24 ? t('{n}h ago', { n: h, unit: plural(h, 'hour', 'hours') })
+			: t('{n}d ago', { n: d, unit: plural(d, 'day', 'days') });
 		return `${date} (${ago})`;
 	});
 
