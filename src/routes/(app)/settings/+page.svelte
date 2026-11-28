@@ -39,6 +39,8 @@
 		{ v: 'dark', l: 'Night' },
 		{ v: 'light', l: 'Day' }
 	];
+	/** Dynamic's colours through the day, night to evening (see dayAccent). */
+	const DAY = ['plum', 'amber', 'wheat', 'sage', 'sky'];
 	const ACCENTS = [
 		{ v: 'mood', l: 'Dynamic' }, // follows the time of day
 		{ v: 'sage', l: 'Sage' },
@@ -213,7 +215,9 @@
 						aria-checked={hub.data.settings.accent === a.v}
 						onclick={() => (hub.data.settings.accent = a.v)}
 					>
-						<span class="dot"></span>{t(a.l)}
+						<span class="dot">
+							{#if a.v === 'mood'}{#each DAY as d}<span class="day" data-accent={d}></span>{/each}{/if}
+						</span>{t(a.l)}
 					</button>
 				{/each}
 			</div>
@@ -368,6 +372,39 @@
 		height: 16px;
 		border-radius: 50%;
 		background: var(--c-accent);
+	}
+	/*
+	 * Dynamic: the dot goes round the day's colours, each resting a moment. The first sits
+	 * underneath; each next one fades in on top, and at the end they all fade back off it,
+	 * so the dot never dims between two colours.
+	 */
+	.dot:has(.day) {
+		position: relative;
+		overflow: hidden;
+	}
+	.day {
+		position: absolute;
+		inset: 0;
+		background: var(--c-accent);
+		opacity: 0;
+		animation: 15s linear infinite;
+	}
+	.day:first-child {
+		opacity: 1;
+	}
+	.day:nth-child(2) { animation-name: day-2; }
+	.day:nth-child(3) { animation-name: day-3; }
+	.day:nth-child(4) { animation-name: day-4; }
+	.day:nth-child(5) { animation-name: day-5; }
+	@keyframes day-2 { 0%, 20% { opacity: 0; } 24%, 96% { opacity: 1; } 100% { opacity: 0; } }
+	@keyframes day-3 { 0%, 40% { opacity: 0; } 44%, 96% { opacity: 1; } 100% { opacity: 0; } }
+	@keyframes day-4 { 0%, 60% { opacity: 0; } 64%, 96% { opacity: 1; } 100% { opacity: 0; } }
+	@keyframes day-5 { 0%, 80% { opacity: 0; } 84%, 96% { opacity: 1; } 100% { opacity: 0; } }
+	/* Kept still: just the colour it is now. */
+	@media (prefers-reduced-motion: reduce) {
+		.day {
+			display: none;
+		}
 	}
 	@container page (max-width: 760px) {
 		.field {
