@@ -168,11 +168,19 @@
 	const SPECIAL = ['č', 'ć', 'š', 'ž', 'đ'];
 	function insert(ch) {
 		if (!field || feedback) return;
-		const start = field.selectionStart ?? typed.length;
-		const end = field.selectionEnd ?? typed.length;
-		typed = typed.slice(0, start) + ch + typed.slice(end);
 		field.focus();
-		requestAnimationFrame(() => field?.setSelectionRange(start + 1, start + 1));
+		write(ch);
+	}
+	/**
+	 * Put text over the selection the way typing does, so Ctrl+Z takes it back one step at
+	 * a time (setting the value from code would wipe the field's undo history).
+	 * @param {string} text
+	 */
+	function write(text) {
+		if (!field) return;
+		if (document.execCommand('insertText', false, text)) return; // fires input: typed follows
+		field.setRangeText(text, field.selectionStart ?? typed.length, field.selectionEnd ?? typed.length, 'end');
+		typed = field.value;
 	}
 
 	/**
@@ -193,8 +201,8 @@
 		e.preventDefault();
 		let next = ring[(i + 1) % ring.length];
 		if (before !== before.toLowerCase()) next = next.toUpperCase();
-		typed = typed.slice(0, at - 1) + next + typed.slice(at);
-		requestAnimationFrame(() => field?.setSelectionRange(at, at));
+		field.setSelectionRange(at - 1, at); // the letter just typed, replaced by the next
+		write(next);
 	}
 
 	// Number keys: 1 to 9, then 0 for the tenth.
