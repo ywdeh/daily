@@ -8,6 +8,11 @@ import { t } from './i18n.svelte.js';
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 /** Mood 1–5 → accent, red to light blue: rough ember, low amber, okay wheat, good sage, perfect sky. */
 export const MOOD_ACCENT = { 1: 'ember', 2: 'amber', 3: 'wheat', 4: 'sage', 5: 'sky', 6: 'plum' }; // 6 = sick
+/**
+ * The "dynamic" accent through the day: amber in the morning, wheat at midday, sage in
+ * the afternoon, sky in the evening and plum at night. @param {number} hour 0–23
+ */
+export const dayAccent = (hour) => (hour < 5 ? 'plum' : hour < 11 ? 'amber' : hour < 14 ? 'wheat' : hour < 18 ? 'sage' : hour < 22 ? 'sky' : 'plum');
 
 /** "Glass of water x8" (or ×8, or "8x glass of water") → { title: 'Glass of water', goal: 8 }. */
 export function parseGoal(text) {
@@ -108,6 +113,8 @@ export class Hub {
 	 */
 	status = $state('saved');
 	today = $state(todayKey());
+	/** The hour here, 0–23, kept current while the tab is open (sync.svelte.js). */
+	hour = $state(new Date().getHours());
 	/** @type {{ id: string, name: string, guest: boolean }} */
 	account = $state(/** @type {any} */ (null));
 	/** The server revision our data is based on. */
@@ -135,21 +142,14 @@ export class Hub {
 		if (!this.isNew && !account?.guest) this.#last = JSON.stringify(this.#saved());
 	}
 
-	/**
-	 * The accent in use. With "mood" it follows the latest mood up to today,
-	 * so a mood set today keeps colouring the days after it until the next one.
-	 */
+	/** The accent in use: the one chosen, or with "dynamic" the one for this time of day. */
 	get accent() {
 		const chosen = this.data.settings.accent;
-		return chosen === 'mood' ? this.moodAccent : chosen; // 'mood' is shown as dynamic
+		return chosen === 'mood' ? this.dayAccent : chosen; // stored as 'mood', shown as dynamic
 	}
-	/** The accent your latest mood (up to today) maps to; sage before any mood. */
-	get moodAccent() {
-		const key = Object.keys(this.data.journal)
-			.filter((k) => k <= this.today && this.data.journal[k].mood != null)
-			.sort()
-			.pop();
-		return MOOD_ACCENT[key ? this.data.journal[key].mood : 4];
+	/** The accent for this time of day (see dayAccent). */
+	get dayAccent() {
+		return dayAccent(this.hour);
 	}
 
 	/** True once this tab may no longer save. */

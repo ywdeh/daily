@@ -8,10 +8,13 @@ import { todayKey } from './dates.js';
  * @param {string} accountId
  */
 export function connect(hub, accountId) {
-	// Roll over to the new day if the tab stays open past midnight.
+	// Roll over to the new day if the tab stays open past midnight, and keep the hour (the
+	// "dynamic" accent follows it).
 	const day = setInterval(() => {
 		const t = todayKey();
 		if (t !== hub.today) hub.today = t;
+		const h = new Date().getHours();
+		if (h !== hub.hour) hub.hour = h;
 	}, 30_000);
 	// The others: checked every minute while this tab is in view, and on coming back to it.
 	const peek = setInterval(() => document.visibilityState === 'visible' && hub.refreshPeople(), 60_000);

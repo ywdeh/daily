@@ -40,7 +40,7 @@
 		{ v: 'light', l: 'Day' }
 	];
 	const ACCENTS = [
-		{ v: 'mood', l: 'Dynamic' }, // follows your latest mood
+		{ v: 'mood', l: 'Dynamic' }, // follows the time of day
 		{ v: 'sage', l: 'Sage' },
 		{ v: 'lichen', l: 'Lichen' },
 		{ v: 'petal', l: 'Petal' },
@@ -208,8 +208,7 @@
 				{#each ACCENTS as a}
 					<button
 						class="swatch"
-						class:cycle={a.v === 'mood'}
-						data-accent={a.v === 'mood' ? hub.moodAccent : a.v}
+						data-accent={a.v === 'mood' ? hub.dayAccent : a.v}
 						role="radio"
 						aria-checked={hub.data.settings.accent === a.v}
 						onclick={() => (hub.data.settings.accent = a.v)}
@@ -369,31 +368,6 @@
 		height: 16px;
 		border-radius: 50%;
 		background: var(--c-accent);
-	}
-	/* Dynamic: the mood colours in turn, each resting a moment before fading on. The colour
-	   itself moves, so the dot, the tint and the name all follow it. */
-	.cycle {
-		--plum: 192 146 226; --ember: 226 132 120; --amber: 228 166 110;
-		--wheat: 214 192 142; --sage: 169 196 154; --sky: 150 200 232;
-		animation: mood-cycle 12s ease-in-out infinite;
-	}
-	:global([data-theme='light']) .cycle {
-		--plum: 112 58 156; --ember: 164 56 46; --amber: 150 86 28;
-		--wheat: 128 98 34; --sage: 79 107 66; --sky: 38 110 158;
-	}
-	@keyframes mood-cycle {
-		0%, 11.7% { --c-accent: rgb(var(--plum)); }
-		16.7%, 28.3% { --c-accent: rgb(var(--ember)); }
-		33.3%, 45% { --c-accent: rgb(var(--amber)); }
-		50%, 61.7% { --c-accent: rgb(var(--wheat)); }
-		66.7%, 78.3% { --c-accent: rgb(var(--sage)); }
-		83.3%, 95% { --c-accent: rgb(var(--sky)); }
-		100% { --c-accent: rgb(var(--plum)); }
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.cycle {
-			animation: none;
-		}
 	}
 	@container page (max-width: 760px) {
 		.field {
