@@ -20,12 +20,13 @@
    Only the page moves: the old one slips away toward where you came from, the new one
    slides in from the side of the tab you picked (--nav-dir: 1 from the right, -1 from the
    left, 0 just fades). The bar and notes are their own still layers; their new side is
-   live, so the highlight in the pill still moves to the new tab. */
-:root[data-page-to] .content > .view { view-transition-name: page; } /* not the notes' .view */
+   live, so the highlight in the pill still moves to the new tab.
+   The page is the root's picture: the screen as it was, scrolled where it was. (A picture
+   of the page element itself would be the whole page from its top, so a scrolled page
+   would flash its top as it left.) */
+:root[data-page-to]::view-transition { background: var(--c-bg); } /* behind the sliding page */
 :root[data-page-to] .top { view-transition-name: bar; }
 :root[data-page-to] .side.open { view-transition-name: notes; }
-:root[data-page-to]::view-transition-old(root),
-:root[data-page-to]::view-transition-new(root),
 :root[data-page-to]::view-transition-group(*),
 :root[data-page-to]::view-transition-new(bar),
 :root[data-page-to]::view-transition-new(notes) { animation: none; }
@@ -33,11 +34,11 @@
 :root[data-page-to]::view-transition-old(notes) { display: none; }
 /* Quick, so tabs feel instant: the old page is gone in a blink and the new one settles in
    a fifth of a second. A click meanwhile still lands (transitions.js, slidePage). */
-:root[data-page-to]::view-transition-old(page) {
+:root[data-page-to]::view-transition-old(root) {
 	animation: page-leave calc(var(--dur-fast) - 40ms) var(--ease-in-out) both;
 	mix-blend-mode: normal;
 }
-:root[data-page-to]::view-transition-new(page) {
+:root[data-page-to]::view-transition-new(root) {
 	animation: page-enter var(--dur-base) var(--ease-out) both;
 	mix-blend-mode: normal;
 }
