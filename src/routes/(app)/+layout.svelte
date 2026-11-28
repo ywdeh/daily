@@ -370,7 +370,7 @@
 	/* Without view transitions, a page arrives from the side of the tab you picked; after the
 	   first view transition, those take over. The page the site opens on fades in whole. */
 	:global(:root:not([data-paged])) .view.arrive {
-		animation: page-in var(--dur-slow) var(--ease-out) both;
+		animation: page-in var(--dur-base) var(--ease-out) both;
 	}
 	@keyframes page-in {
 		from {

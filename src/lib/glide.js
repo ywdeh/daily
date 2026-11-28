@@ -98,9 +98,9 @@ export function glide(node, selector) {
 		moving = null;
 		set();
 		if (!from) return; // appear in place, move from then on
-		// Further goes a little longer, so a long trip doesn't look rushed.
+		// Quick, so a pick feels instant; further goes a little longer, up to the slow beat.
 		const far = Math.abs(to.l - from.l) + Math.abs(to.t - from.t);
-		moving = ind.animate(frames(from, to), { duration: DUR.slow + Math.min(far, 300) * 0.4, easing: 'linear', composite: 'add' });
+		moving = ind.animate(frames(from, to), { duration: DUR.base + Math.min(far, 300) * 0.3, easing: 'linear', composite: 'add' });
 		moving.finished.then(() => (moving = null), () => {});
 	};
 

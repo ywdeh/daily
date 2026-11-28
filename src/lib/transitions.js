@@ -29,11 +29,45 @@ export function slidePage(nav, dir) {
 	root.style.setProperty('--nav-dir', String(dir));
 	root.dataset.pageTo = '';
 	root.dataset.paged = ''; // from now on pages arrive this way, not by the CSS fade-in
+	passClicks();
 	return new Promise((ready) => {
 		const vt = document.startViewTransition(async () => {
 			ready();
 			await nav.complete;
 		});
-		vt.finished.finally(() => delete root.dataset.pageTo);
+		sliding = vt;
+		vt.finished.finally(() => {
+			delete root.dataset.pageTo;
+			if (sliding === vt) sliding = null;
+		});
 	});
+}
+
+/** @type {ViewTransition | null} the page change under way */
+let sliding = null;
+let passing = false;
+/**
+ * While a view transition plays, the browser shows pictures of the page, and a click lands
+ * on the page as a whole rather than on what's under it. So a click mid-change (a second
+ * tab, picked quickly) ends the change at once and goes on to what's under the pointer.
+ */
+function passClicks() {
+	if (passing) return;
+	passing = true;
+	let skipped = false;
+	addEventListener('pointerdown', () => {
+		if (!sliding) return;
+		sliding.skipTransition();
+		skipped = true;
+	}, true);
+	addEventListener('click', (e) => {
+		if (!skipped) return;
+		skipped = false;
+		if (e.target !== document.documentElement) return;
+		const under = document.elementFromPoint(e.clientX, e.clientY);
+		if (under && under !== document.documentElement) {
+			e.stopPropagation();
+			/** @type {HTMLElement} */ (under).click();
+		}
+	}, true);
 }
