@@ -14,8 +14,7 @@
 		{
 			"binding": "DB",
 			"database_name": "daily",
-			// Filled in after `npx wrangler d1 create daily` (see DEPLOY.md).
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "3b6c40c2-3709-495d-8468-21f0fe83dd40",
 			"migrations_dir": "migrations"
 		}
 	],
