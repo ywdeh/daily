@@ -103,9 +103,10 @@
 		animation: menu-in var(--dur-fast) var(--ease-out) both;
 	}
 	@keyframes menu-in {
+		/* Opens from where you clicked, quick and still: a menu is a tool, not a moment. */
 		from {
 			opacity: 0;
-			transform: scale(0.96);
+			transform: scale(0.95);
 		}
 	}
 	.menu:focus-visible {

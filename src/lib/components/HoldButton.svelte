@@ -58,6 +58,8 @@
 		isolation: isolate;
 		touch-action: none;
 	}
+	/* The fill: a plain band sweeping across at a steady rate, so how full it is says how
+	   long is left. Let go early and it runs back quickly. */
 	.hold::before {
 		content: '';
 		position: absolute;

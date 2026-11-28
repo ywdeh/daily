@@ -1,5 +1,6 @@
 @import '@fontsource-variable/commissioner/wght.css';
 @import './tokens.css';
+@import './transitions.css';
 
 /* ==========================================================================
    Base
@@ -257,15 +258,6 @@ button.row:disabled:hover { background: none; }
 .icon-btn.on { background: var(--c-accent-soft); color: var(--c-accent); }
 .icon-btn.danger:hover { background: var(--c-danger-soft); color: var(--c-danger); }
 
-.inline-link {
-	text-decoration: underline;
-	text-decoration-color: var(--c-line);
-	text-decoration-thickness: 2px;
-	text-underline-offset: 0.2em;
-	transition: color var(--dur-fast) var(--ease-out), text-decoration-color var(--dur-fast) var(--ease-out);
-}
-.inline-link:hover { color: var(--c-accent); text-decoration-color: var(--c-accent-line); }
-
 /* Hidden in place, so nothing beside it moves. */
 .gone { visibility: hidden; }
 
@@ -347,7 +339,8 @@ button.row:disabled:hover { background: none; }
 .segmented button:hover { color: var(--c-text); }
 .segmented button[aria-pressed='true'] { background: var(--c-surface-hover); color: var(--c-text); }
 
-/* The sliding highlight behind a chosen item (src/lib/glide.js). */
+/* The highlight behind a chosen item. It slides from one to the next (src/lib/glide.js
+   animates its size and place); only its colour and fading in and out are eased here. */
 .has-glide { position: relative; }
 .has-glide > :not(.glide) { position: relative; z-index: 1; }
 .glide {
@@ -356,9 +349,7 @@ button.row:disabled:hover { background: none; }
 	border-radius: var(--radius-full);
 	background: var(--c-surface-hover);
 	pointer-events: none;
-	transition: left var(--dur-slow) var(--ease-out), top var(--dur-slow) var(--ease-out),
-		width var(--dur-slow) var(--ease-out), height var(--dur-slow) var(--ease-out),
-		background-color var(--dur-slow) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+	transition: background-color var(--dur-slow) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .has-glide [aria-current='page'],
 .segmented.has-glide button[aria-pressed='true'],
@@ -409,9 +400,11 @@ button.row:disabled:hover { background: none; }
    Motion
    ========================================================================== */
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+/* Something you just did (a right answer, a word placed): it swells a touch and settles.
+   Use as `animation: pop var(--dur-pop) var(--ease-out)`; --pop is how big it gets
+   (small things a little more, big cards a little less). pop() in motion.js plays it from code. */
 @keyframes pop {
-	40% { transform: scale(1.16); }
+	40% { transform: scale(var(--pop, 1.08)); }
 }
 @keyframes shake {
 	10%, 90% { transform: translateX(-1px); }
@@ -420,6 +413,5 @@ button.row:disabled:hover { background: none; }
 	40%, 60% { transform: translateX(4px); }
 }
 @keyframes spin { to { rotate: 360deg; } }
-/* Content that swaps in place cross-fades. */
-.enter { animation: fade-in var(--dur-base) var(--ease-out) both; }
+
 .shake { animation: shake var(--dur-shake) var(--ease-in-out); }

@@ -1,57 +1,67 @@
 <script>
 	import { onMount, tick, untrack } from 'svelte';
-	import { DUR, glideSizes } from '#lib/motion.js';
-	import { setSfx } from '#lib/sfx.js';
 	import { page } from '$app/state';
 	import { goto, onNavigate } from '$app/navigation';
 	import { Hub, setHub } from '#lib/hub.svelte.js';
-	import { todayKey } from '#lib/dates.js';
+	import { connect } from '#lib/sync.svelte.js';
+	import { panel } from '#lib/panel.svelte.js';
+	import { calm, applyTheme } from '#lib/theme.js';
+	import { switchLanguage, slidePage } from '#lib/transitions.js';
+	import { setSfx } from '#lib/sfx.js';
 	import { toast } from '#lib/toasts.svelte.js';
-	import Icon from '#lib/components/Icon.svelte';
+	import { glide } from '#lib/glide.js';
+	import { ctx, openMenu } from '#lib/contextmenu.svelte.js';
+	import { i18n, t } from '#lib/i18n.svelte.js';
 	import ContextMenu from '#lib/components/ContextMenu.svelte';
 	import NotesPanel from '#lib/components/NotesPanel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import People from '#lib/components/People.svelte';
-	import { glide } from '#lib/glide.js';
-	import { favicon } from '#lib/favicon.js';
-	import { ctx, openMenu } from '#lib/contextmenu.svelte.js';
-	import { i18n, t } from '#lib/i18n.svelte.js';
 
 	let { data, children } = $props();
 
 	// Created once from the server snapshot; from here on the client owns the state.
 	// svelte-ignore state_referenced_locally
 	const hub = setHub(new Hub(data.state, data.account, data.people));
-	// The interface language follows the setting. Set before the first render too,
-	// so the server's page is already in the right language.
+
+	// ---- Settings that reach past the page ----
+	// The language: set before the first render too, so the server's page is already in it.
 	i18n.lang = hub.data.settings.lang;
-	// A change of language: the new words sweep across over the old ones (left to right
-	// into Russian, back the other way; tokens.css, "Changing language"), while every
-	// button, pill and card eases to its new size and what's beside or below slides along
-	// (glideSizes). No label eases on its own speed. Without view transitions, or with
-	// reduced motion, the words just change.
 	$effect.pre(() => {
 		const lang = hub.data.settings.lang;
 		if (lang === untrack(() => i18n.lang)) return;
-		const swap = async () => {
+		switchLanguage(lang, async () => {
 			calm(() => (i18n.lang = lang));
 			await tick();
-		};
-		if (!document.startViewTransition || !DUR.base) return void swap();
-		const roots = [...document.querySelectorAll('.shell, .side.open')];
-		const root = document.documentElement;
-		root.dataset.langTo = lang;
-		document
-			.startViewTransition(() => glideSizes(roots, swap))
-			.finished.finally(() => delete root.dataset.langTo);
+		});
 	});
-	// The Sounds setting, for every small sound on the site (lesson ones included).
-	$effect(() => setSfx(hub.data.settings.sfx));
 	$effect(() => {
 		document.documentElement.lang = hub.data.settings.lang;
 		localStorage.setItem('hub-lang', hub.data.settings.lang); // for the sign-in page
 	});
+	const themed = { fade: false };
+	$effect(() => applyTheme(hub.data.settings.theme, hub.accent, themed));
+	$effect(() => setSfx(hub.data.settings.sfx));
 
+	// Save every change (debounced inside hub). The first run only tracks, unless the
+	// account is new and has never been saved.
+	let first = true;
+	$effect(() => {
+		JSON.stringify(hub.data); // deep-track
+		if (!first || hub.isNew) hub.scheduleSave();
+		first = false;
+	});
+
+	onMount(() => {
+		panel.load();
+		hub.loadLocal();
+		if (page.url.searchParams.has('welcome')) {
+			toast(t('Your hub is ready, make it your own'));
+			history.replaceState(history.state, '', '/');
+		}
+		return connect(hub, data.account.id);
+	});
+
+	// ---- Tabs ----
 	// Number keys follow the tabs from left to right; the one after the last opens notes.
 	const NAV = [
 		{ href: '/', label: 'Today' },
@@ -60,154 +70,16 @@
 		{ href: '/settings', label: 'Settings', key: ',' }
 	];
 	const NOTES_KEY = String(NAV.length + 1);
-
-	// Notes live beside the page, like a second screen, and stay open across pages.
-	let panelOpen = $state(false);
-	// Drag the panel's left edge to resize it; the width is remembered.
-	let panelW = $state(440);
-	let resizing = $state(false);
-	const clampW = (w) => Math.round(Math.min(Math.max(w, 320), Math.max(320, window.innerWidth * 0.6)));
-	function startResize(e) {
-		if (e.button !== 0) return;
-		e.preventDefault();
-		resizing = true;
-		const move = (ev) => (panelW = clampW(window.innerWidth - ev.clientX));
-		const up = () => {
-			resizing = false;
-			localStorage.setItem('hub-panel-w', String(panelW));
-			window.removeEventListener('pointermove', move);
-			window.removeEventListener('pointerup', up);
-		};
-		window.addEventListener('pointermove', move);
-		window.addEventListener('pointerup', up);
-	}
-	function resizeKey(e) {
-		const step = e.shiftKey ? 80 : 20;
-		if (e.key === 'ArrowLeft') panelW = clampW(panelW + step);
-		else if (e.key === 'ArrowRight') panelW = clampW(panelW - step);
-		else return;
-		e.preventDefault();
-		localStorage.setItem('hub-panel-w', String(panelW));
-	}
-	function togglePanel(open = !panelOpen) {
-		panelOpen = open;
-		localStorage.setItem('hub-panel', open ? '1' : '');
-	}
-
-	const active = (href) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
 	const tabIndex = (path) => NAV.findIndex((n) => (n.href === '/' ? path === '/' : path.startsWith(n.href)));
+	const active = (href) => tabIndex(page.url.pathname) === NAV.findIndex((n) => n.href === href);
 
-	// ---- Page transitions ----
-	// The new page fades in from the side of the tab you picked, the way the highlight in
-	// the pill slides; the bar, the pill and notes stay put. A plain CSS animation.
+	// A new page comes in from the side of the tab you picked.
 	let slideFrom = $state(0); // 1 = from the right, -1 = from the left, 0 = just fade
 	onNavigate((nav) => {
 		const from = tabIndex(nav.from?.url.pathname ?? '');
 		const to = tabIndex(nav.to?.url.pathname ?? '');
 		slideFrom = from < 0 || to < 0 || from === to ? 0 : to > from ? 1 : -1;
-	});
-
-	// ---- Persist every change (debounced inside hub) ----
-	let first = true;
-	$effect(() => {
-		JSON.stringify(hub.data); // deep-track
-		if (first) {
-			first = false;
-			if (hub.isNew) hub.scheduleSave();
-			return;
-		}
-		hub.scheduleSave();
-	});
-
-	// ---- Theme + accent ----
-	let themed = false;
-	let calmTimer = 0;
-	/**
-	 * Runs `fn` with every element's own transitions off. With `fade`, the colour tokens
-	 * ease instead (tokens.css, "Changing theme"), so the whole screen changes as one
-	 * rather than each piece at its own speed. Without it, the change just happens.
-	 */
-	function calm(fn, fade = false) {
-		const root = document.documentElement;
-		clearTimeout(calmTimer);
-		root.dataset.calm = fade ? 'fade' : 'still';
-		fn();
-		root.offsetWidth; // start from here, while every element follows the same rule
-		calmTimer = setTimeout(() => delete root.dataset.calm, fade ? 400 : 0);
-	}
-	$effect(() => {
-		const { theme } = hub.data.settings;
-		const accent = hub.accent;
-		localStorage.setItem('hub-theme', theme);
-		localStorage.setItem('hub-accent', accent);
-		const mq = matchMedia('(prefers-color-scheme: dark)');
-		const set = () => {
-			document.documentElement.dataset.theme = theme === 'system' ? (mq.matches ? 'dark' : 'light') : theme;
-			document.documentElement.dataset.accent = accent;
-			// The tab icon wears the accent too.
-			const rgb = getComputedStyle(document.documentElement).getPropertyValue('--acc-d').trim().split(/\s+/).join(',');
-			const link = /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel="icon"]'));
-			if (link && rgb) link.href = favicon(`rgb(${rgb})`);
-		};
-		// Every element has its own colour transition, so a theme change would ripple at
-		// different speeds. Instead every colour on the screen eases together, the same way.
-		// The first paint just applies.
-		const apply = () => {
-			calm(set, themed);
-			themed = true;
-		};
-		apply();
-		mq.addEventListener('change', apply);
-		return () => mq.removeEventListener('change', apply);
-	});
-
-	onMount(() => {
-		// Roll over to the new day if the tab stays open past midnight.
-		panelOpen = localStorage.getItem('hub-panel') === '1';
-		panelW = clampW(Number(localStorage.getItem('hub-panel-w')) || 440);
-		hub.loadLocal();
-
-		const tick = setInterval(() => {
-			const t = todayKey();
-			if (t !== hub.today) hub.today = t;
-		}, 30_000);
-		// The others: checked every minute while this tab is in view, and on coming back to it.
-		const peek = setInterval(() => document.visibilityState === 'visible' && hub.refreshPeople(), 60_000);
-
-		const flush = () => hub.flush({ keepalive: true });
-		const onVis = () => (document.visibilityState === 'hidden' ? flush() : hub.refreshPeople());
-		window.addEventListener('pagehide', flush);
-		document.addEventListener('visibilitychange', onVis);
-
-		// ---- One tab at a time ----
-		// A tab that opens takes over; any older tab saves what it has, hands it over,
-		// and pauses so it can't write stale data over the new one.
-		const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`hub:${data.account.id}`) : null;
-		if (channel) {
-			channel.onmessage = async ({ data: msg }) => {
-				if (msg.type === 'hello' && !hub.halted) {
-					await hub.flush();
-					hub.status = 'paused';
-					channel.postMessage({ type: 'handover', rev: hub.rev, state: $state.snapshot(hub.data) });
-				} else if (msg.type === 'handover') {
-					hub.adopt(msg.state, msg.rev);
-				}
-			};
-			channel.postMessage({ type: 'hello' });
-		}
-
-		if (page.url.searchParams.has('welcome')) {
-			toast(t('Your hub is ready, make it your own'));
-			history.replaceState(history.state, '', '/');
-		}
-
-		return () => {
-			clearInterval(tick);
-			clearInterval(peek);
-			channel?.close();
-			window.removeEventListener('pagehide', flush);
-			document.removeEventListener('visibilitychange', onVis);
-		};
+		return slidePage(nav, slideFrom);
 	});
 
 	// ---- Our own menu everywhere ----
@@ -221,7 +93,7 @@
 		openMenu(e.clientX, e.clientY, []);
 	}
 
-	// ---- Global shortcuts ----
+	// ---- Shortcuts ----
 	function onKeydown(e) {
 		// A page that handles a key itself (a lesson uses 1–4 for answers) prevents it first.
 		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ctx.open) return;
@@ -239,14 +111,14 @@
 			else goto('/').then(() => requestAnimationFrame(focusAdd));
 		} else if (e.key === NOTES_KEY || e.key === '\\') {
 			e.preventDefault();
-			togglePanel();
+			panel.toggle();
 		}
 	}
 </script>
 
 <svelte:window onkeydown={onKeydown} oncontextmenu={onContextMenu} />
 
-<div class="shell" class:with-panel={panelOpen} class:resizing style:--panel-w="{panelW}px">
+<div class="shell" class:with-panel={panel.open} class:resizing={panel.resizing} style:--panel-w="{panel.width}px">
 	<header class="top">
 		<div class="start"><People /></div>
 		<!-- The one floating thing on the page: a small pill, not a full-width bar. -->
@@ -263,7 +135,7 @@
 			</span>
 			<!-- Same pill as the main one: notes open beside the page instead of replacing it. -->
 			<div class="pill has-glide" use:glide={'[aria-pressed="true"]'}>
-				<button class="nav-item" aria-pressed={panelOpen} onclick={() => togglePanel()}>{t('Notes')}</button>
+				<button class="nav-item" aria-pressed={panel.open} onclick={() => panel.toggle()}>{t('Notes')}</button>
 			</div>
 		</div>
 	</header>
@@ -275,7 +147,7 @@
 	</main>
 </div>
 
-<div class="side" class:open={panelOpen} class:resizing inert={!panelOpen} style:--panel-w="{panelW}px">
+<div class="side" class:open={panel.open} class:resizing={panel.resizing} inert={!panel.open} style:--panel-w="{panel.width}px">
 	<!-- A focusable separator is a real widget (arrow keys resize), which Svelte's check doesn't know. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div
@@ -283,14 +155,14 @@
 		role="separator"
 		aria-orientation="vertical"
 		aria-label={t('Resize notes')}
-		aria-valuenow={panelW}
+		aria-valuenow={panel.width}
 		tabindex="0"
-		onpointerdown={startResize}
-		onkeydown={resizeKey}
-		ondblclick={() => { panelW = 440; localStorage.removeItem('hub-panel-w'); }}
+		onpointerdown={panel.startDrag}
+		onkeydown={panel.key}
+		ondblclick={() => panel.reset()}
 		data-tip={t('Drag to resize, double-click to reset')}
 	></div>
-	<NotesPanel onclose={() => togglePanel(false)} />
+	<NotesPanel onclose={() => panel.toggle(false)} />
 </div>
 
 <ContextMenu />
@@ -487,8 +359,9 @@
 		max-width: var(--content-max);
 		margin: 0 auto;
 	}
-	/* Each page arrives from the side of the tab you picked (or just fades, on first load). */
-	.view {
+	/* The first page fades in (and, without view transitions, every page arrives from the
+	   side of the tab you picked). After the first view transition, those take over. */
+	:global(:root:not([data-paged])) .view {
 		animation: page-in var(--dur-slow) var(--ease-out) both;
 	}
 	@keyframes page-in {

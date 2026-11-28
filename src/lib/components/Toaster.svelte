@@ -1,6 +1,6 @@
 <script>
 	import { flip } from 'svelte/animate';
-	import { fly, fade } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import { DUR, ease } from '#lib/motion.js';
 	import { toasts, dismiss } from '#lib/toasts.svelte.js';
 	import { sfx } from '#lib/sfx.js';

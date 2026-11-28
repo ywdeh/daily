@@ -515,6 +515,7 @@
 		height: 100%;
 		border-radius: inherit;
 		background: var(--c-accent);
+		/* Pours forward a touch past each step, then settles back: it's clipped by the track. */
 		transition: width var(--dur-slow) var(--ease-out);
 	}
 	.what {
@@ -640,6 +641,8 @@
 	.opt.sel {
 		background: var(--c-accent-soft);
 		color: var(--c-accent);
+		animation: pop var(--dur-pop) var(--ease-out);
+		--pop: 1.03; /* a card: a gentle swell */
 	}
 	.opt.wrong,
 	.opt.miss {
@@ -651,6 +654,8 @@
 	}
 	.opt.paired {
 		opacity: var(--dim-spent);
+		animation: pop var(--dur-pop) var(--ease-out);
+		--pop: 1.03;
 	}
 	.opt .kbd {
 		flex: none;
@@ -742,6 +747,11 @@
 	.tile:active:not(:disabled) {
 		transform: var(--press);
 	}
+	/* A word set into the sentence lands with a small pop. */
+	.built .tile {
+		animation: pop var(--dur-pop) var(--ease-out);
+		--pop: 1.06;
+	}
 	.tile.used {
 		opacity: var(--dim-spent);
 	}
@@ -800,7 +810,8 @@
 		border-radius: 50%;
 		background: var(--c-accent-soft);
 		color: var(--c-accent);
-		animation: pop var(--dur-slow) var(--ease-spring) both;
+		animation: pop var(--dur-pop) var(--ease-out) both;
+		--pop: 1.12;
 	}
 	.badge.fail {
 		background: var(--c-surface);

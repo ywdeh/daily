@@ -1,0 +1,43 @@
+/* ==========================================================================
+   Whole-screen changes: view transitions started by src/lib/transitions.js.
+   ========================================================================== */
+
+/* ---- Changing language (switchLanguage) ----
+   A quick dip through the background: the old words fade out, then the new ones fade in.
+   Everything changes size while it's hidden, so nothing is seen jumping or reflowing. */
+:root[data-lang-to]::view-transition { background: var(--c-bg); }
+:root[data-lang-to]::view-transition-old(root) {
+	animation: fade-out var(--dur-fast) var(--ease-in-out) both;
+	mix-blend-mode: normal;
+}
+:root[data-lang-to]::view-transition-new(root) {
+	animation: fade-in var(--dur-base) var(--ease-out) calc(var(--dur-fast) - 40ms) both;
+	mix-blend-mode: normal;
+}
+@keyframes fade-out { to { opacity: 0; } }
+
+/* ---- Changing page (slidePage) ----
+   Only the page moves: the old one slips away toward where you came from, the new one
+   slides in from the side of the tab you picked (--nav-dir: 1 from the right, -1 from the
+   left, 0 just fades). The bar and notes are their own still layers; their new side is
+   live, so the highlight in the pill still moves to the new tab. */
+:root[data-page-to] .content > .view { view-transition-name: page; } /* not the notes' .view */
+:root[data-page-to] .top { view-transition-name: bar; }
+:root[data-page-to] .side.open { view-transition-name: notes; }
+:root[data-page-to]::view-transition-old(root),
+:root[data-page-to]::view-transition-new(root),
+:root[data-page-to]::view-transition-group(*),
+:root[data-page-to]::view-transition-new(bar),
+:root[data-page-to]::view-transition-new(notes) { animation: none; }
+:root[data-page-to]::view-transition-old(bar),
+:root[data-page-to]::view-transition-old(notes) { display: none; }
+:root[data-page-to]::view-transition-old(page) {
+	animation: page-leave var(--dur-fast) var(--ease-in-out) both;
+	mix-blend-mode: normal;
+}
+:root[data-page-to]::view-transition-new(page) {
+	animation: page-enter calc(var(--dur-slow) - 40ms) var(--ease-out) 40ms both;
+	mix-blend-mode: normal;
+}
+@keyframes page-leave { to { opacity: 0; translate: calc(var(--nav-dir, 0) * -32px) 0; } }
+@keyframes page-enter { from { opacity: 0; translate: calc(var(--nav-dir, 0) * 48px) 0; } }

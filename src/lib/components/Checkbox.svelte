@@ -1,5 +1,7 @@
 <script>
+	import { tick } from 'svelte';
 	import { t } from '#lib/i18n.svelte.js';
+	import { pop } from '#lib/motion.js';
 	/**
 	 * One checkbox for everything that gets ticked off. With a `goal` above 1 it
 	 * counts instead: each press adds one and the box fills like a glass; at the
@@ -13,6 +15,16 @@
 	const over = $derived(counted && count > goal);
 	// How full the box is: all or nothing for a plain checkbox.
 	const ratio = $derived(counted ? Math.min(1, count / goal) : on ? 1 : 0);
+
+	// A small pop when you tick it or add one, only then: not for boxes already done.
+	/** @param {MouseEvent & { currentTarget: HTMLButtonElement }} e */
+	async function press(e) {
+		const el = e.currentTarget;
+		const was = { on, count };
+		onchange(e);
+		await tick();
+		if ((on && !was.on) || (counted && count > was.count)) pop(el);
+	}
 </script>
 
 <button
@@ -26,7 +38,7 @@
 	class:over
 	style:--p="{ratio * 360}deg"
 	{disabled}
-	onclick={onchange}
+	onclick={press}
 >
 	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
 		<path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -76,7 +88,6 @@
 	}
 	.box.checked {
 		--fill: var(--c-accent);
-		animation: pop var(--dur-slow) var(--ease-spring);
 	}
 	/* Plain checkboxes fill at once; only counted ones sweep round. */
 	.box[aria-checked] {

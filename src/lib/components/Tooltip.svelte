@@ -118,21 +118,24 @@
 		pointer-events: none;
 		text-transform: lowercase;
 		animation: tip-in var(--dur-fast) var(--ease-out) both;
+		transform-origin: 50% 100%;
 	}
 	.tip.below {
 		translate: -50% 0;
+		transform-origin: 50% 0;
 		animation-name: tip-in-below;
 	}
+	/* Plain and quick: something you only glance at. */
 	@keyframes tip-in {
 		from {
 			opacity: 0;
-			transform: translateY(3px);
+			transform: translateY(3px) scale(0.96);
 		}
 	}
 	@keyframes tip-in-below {
 		from {
 			opacity: 0;
-			transform: translateY(-3px);
+			transform: translateY(-3px) scale(0.96);
 		}
 	}
 </style>

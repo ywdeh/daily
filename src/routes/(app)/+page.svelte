@@ -115,39 +115,39 @@
 		day = addDays(day, n);
 	}
 
+	// ---- Ticking things off ----
 	/** Nothing left open on the day: every routine and every task done. */
-	function allDone() {
+	function dayDone() {
 		const p = hub.progress(day);
 		const list = hub.tasksFor(day);
 		return p.total + list.length > 0 && p.done === p.total && list.every((x) => hub.isTaskDone(x, day));
 	}
 	/**
-	 * Runs a change that can tick something off, with its sound: `sound` picks one from
-	 * the result, unless this was the last open thing of the day, which gets its own.
-	 * @param {() => any} fn
-	 * @param {(result: any) => void} sound
+	 * Makes a change that can tick something off, and plays `sound(result)`, or a bigger
+	 * one when it was the last open thing of the day.
+	 * @template T @param {() => T} fn @param {(result: T) => void} [sound]
 	 */
-	function ticking(fn, sound) {
-		const before = allDone();
+	function tickOff(fn, sound) {
+		const before = dayDone();
 		const result = fn();
-		if (!before && allDone()) sfx.allDone();
-		else sound(result);
-		return result;
+		if (!before && dayDone()) sfx.allDone();
+		else sound?.(result);
 	}
-	/** Runs a routine change and celebrates when it completes the day. */
+	/** The same for a routine: not on future or sealed days; says so when it's the last one. */
 	function changeRoutine(fn, sound) {
 		if (isFuture || sealed) return;
-		const wasComplete = progress.done === progress.total;
-		ticking(fn, sound);
+		const before = progress.done === progress.total;
+		tickOff(fn, sound);
 		const p = hub.progress(day);
-		if (!wasComplete && p.total > 0 && p.done === p.total) toast(isToday ? t('Every routine done for today') : t('Every routine done for that day'));
+		if (!before && p.total > 0 && p.done === p.total) toast(isToday ? t('Every routine done for today') : t('Every routine done for that day'));
 	}
 	const tickSound = (done) => (done ? sfx.tick() : sfx.untick());
 	const toggleRoutine = (id) => changeRoutine(() => hub.toggleRoutine(id, day), tickSound);
-	// Each glass of water a step up the scale; the one that reaches the goal, a little flourish.
+	// Each one added a step up the scale; the one that reaches the goal, a little flourish.
 	const addOne = (id) => changeRoutine(() => hub.bump(id, day, 1), (n) => (n === hub.goalOf(id) ? sfx.goal() : sfx.count(n)));
-	const removeOne = (id) => changeRoutine(() => hub.bump(id, day, -1), () => sfx.untick());
-	const toggleTask = (id) => ticking(() => hub.toggleTask(id, day), tickSound);
+	const removeOne = (id) => changeRoutine(() => hub.bump(id, day, -1), sfx.untick);
+	const resetCount = (id) => changeRoutine(() => hub.setCount(id, day, 0), sfx.untick);
+	const toggleTask = (id) => tickOff(() => hub.toggleTask(id, day), tickSound);
 
 	function addRoutine(e) {
 		e.preventDefault();
@@ -197,7 +197,7 @@
 				? [
 						{ label: t('Add one'), icon: 'plus', disabled: isFuture, run: () => addOne(r.id) },
 						{ label: t('One less'), icon: 'minus', disabled: isFuture || n === 0, run: () => removeOne(r.id) },
-						{ label: t('Reset to zero'), disabled: isFuture || n === 0, run: () => changeRoutine(() => hub.setCount(r.id, day, 0)) }
+						{ label: t('Reset to zero'), disabled: isFuture || n === 0, run: () => resetCount(r.id) }
 					]
 				: [{ label: done ? t('Mark as not done') : t('Mark as done'), icon: 'check', disabled: isFuture, run: () => toggleRoutine(r.id) }]),
 			{ label: t('Edit in Routines'), icon: 'routines', run: () => goto('/routines') },
@@ -286,7 +286,7 @@
 				aria-label={sealed ? t('Unlock this day') : t('Seal this day again')}
 				data-tip={sealed ? t('Sealed, unlock to make changes') : t('Seal this day again')}
 			>
-				{#key sealed}<span class="lock-icon"><Icon name={sealed ? 'lock' : 'unlock'} /></span>{/key}
+				<Icon name={sealed ? 'lock' : 'unlock'} />
 			</button>
 		</div>
 	</div>
@@ -438,10 +438,6 @@
 		background: var(--c-accent-soft);
 		color: var(--c-accent);
 	}
-	.lock-icon {
-		display: grid;
-		animation: pop var(--dur-slow) var(--ease-spring);
-	}
 
 	.mood-row {
 		display: flex;
@@ -489,7 +485,6 @@
 	}
 	.pip.extra {
 		background: var(--c-petal);
-		animation: pop var(--dur-slow) var(--ease-spring);
 	}
 	.more {
 		margin-left: 2px;
