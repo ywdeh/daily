@@ -108,7 +108,7 @@
 			const here = pathEl.querySelector('.node.current .mark') ?? [...pathEl.querySelectorAll('.node.done .mark')].at(-1);
 			const reached = marks.find((m) => m.el === here)?.y ?? -1;
 			const pieces = [];
-			let from = 16; // the thread comes in from above the first mark
+			let from = 0; // the thread comes in from above the first mark, out of the mask's clear top
 			for (const m of marks) {
 				const to = m.y - m.r - AIR;
 				if (to - from > 4) pieces.push({ y1: from, y2: to, walked: to <= reached });
