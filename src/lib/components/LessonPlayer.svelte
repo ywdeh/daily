@@ -4,7 +4,8 @@
 	import { getHub } from '#lib/hub.svelte.js';
 	import { check, clean, speak, INTERVALS, PASS } from '#lib/learn/engine.js';
 	import { toast } from '#lib/toasts.svelte.js';
-	import { t } from '#lib/i18n.svelte.js';
+	import { t, i18n } from '#lib/i18n.svelte.js';
+	import { glossed } from '#lib/learn/words.js';
 
 	/** A meaning in the interface language. The Cyrillic unit's Latin readings stay as they are. */
 	const mean = (item, text = item.en) => (item.read ? text : t(text));
@@ -263,6 +264,11 @@
 	</button>
 {/snippet}
 
+<!-- A Serbian phrase whose words each show what they mean on their own when hovered. -->
+{#snippet phrase(/** @type {string} */ text, /** @type {string} */ id)}
+	{#each glossed(text, id, i18n.lang) as p}{#if p.tip}<span class="w" data-tip={p.tip}>{p.text}</span>{:else}{p.text}{/if}{/each}
+{/snippet}
+
 <div class="player">
 	<div class="bar">
 		<button class="icon-btn" onclick={onexit} aria-label={t('Leave')} data-tip={t('Leave')} data-key="esc"><Icon name="x" /></button>
@@ -317,7 +323,7 @@
 				{#if step.kind === 'intro' && step.item}
 					<p class="cue">{step.item.read ? t('New letter') : t('New')}</p>
 					<div class="say">
-						<p class="word copy keep">{big(step.item)}</p>
+						<p class="word copy keep">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
 						{@render speaker(step.item.sr)}
 					</div>
 					<p class="meaning copy">{mean(step.item)}</p>
@@ -328,7 +334,7 @@
 					<p class="ask">{step.kind === 'pick' ? (step.item.read ? t('How do you read this?') : t('What does this mean?')) : t('How do you say this?')}</p>
 					{#if step.kind === 'pick'}
 						<div class="say">
-							<p class="prompt copy keep">{big(step.item)}</p>
+							<p class="prompt copy keep">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
 							{@render speaker(step.item.sr)}
 						</div>
 					{:else}
@@ -427,7 +433,7 @@
 				<p class="verdict">{t(verdict[feedback.result])}</p>
 				{#if feedback.result !== 'right' || clean(typed) !== clean(feedback.answer)}
 					{#if step.kind !== 'pick' && step.kind !== 'pickSr' || feedback.result === 'wrong'}
-						<p class="answer copy"><span class:keep={step.kind !== 'pick'}>{shown(feedback.answer)}</span>{#if step.item && step.kind !== 'pick' && !step.item.read}<span class="gloss">{mean(step.item)}</span>{/if}</p>
+						<p class="answer copy"><span class:keep={step.kind !== 'pick'}>{#if step.item && step.kind !== 'pick' && !step.item.read}{@render phrase(feedback.answer, step.item.id)}{:else}{shown(feedback.answer)}{/if}</span>{#if step.item && step.kind !== 'pick' && !step.item.read}<span class="gloss">{mean(step.item)}</span>{/if}</p>
 					{/if}
 				{/if}
 			</div>
@@ -500,6 +506,13 @@
 	.word {
 		font-size: var(--text-3xl);
 		line-height: var(--leading-tight);
+	}
+	/* A word with its own meaning: plain until hovered, then lit while its meaning shows. */
+	.w {
+		transition: color var(--dur-fast) var(--ease-out);
+	}
+	.w:hover {
+		color: var(--c-accent);
 	}
 	.say {
 		display: flex;
