@@ -391,7 +391,7 @@
 	/* Done: a filled-in circle in the accent, its tick on it, so the walked stretch reads
 	   as filled in, not just greyed out. */
 	.node.done .mark {
-		background: color-mix(in srgb, var(--c-accent) 16%, var(--c-bg));
+		background: color-mix(in srgb, var(--c-accent) 30%, var(--c-bg));
 		color: var(--c-accent);
 	}
 	/*
@@ -422,7 +422,7 @@
 		background: var(--c-surface-hover);
 	}
 	.node.done:hover .mark {
-		background: color-mix(in srgb, var(--c-accent) 26%, var(--c-bg));
+		background: color-mix(in srgb, var(--c-accent) 40%, var(--c-bg));
 	}
 	.again {
 		font-size: var(--text-md);

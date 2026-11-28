@@ -774,12 +774,13 @@
 		gap: var(--space-5);
 		padding: var(--space-5) var(--space-6);
 		border-radius: var(--radius-lg);
+		--panel: var(--c-accent);
 		background: var(--c-accent-soft);
-		color: var(--c-accent);
+		color: var(--panel);
 	}
 	.feedback.wrong {
+		--panel: var(--c-danger);
 		background: var(--c-danger-soft);
-		color: var(--c-danger);
 	}
 	.feedback.wrong .btn-primary {
 		background: var(--c-danger);
@@ -789,13 +790,19 @@
 		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
 	}
+	/* The verdict wears the panel's colour; the answer, the thing to remember, stays
+	   the brightest text in it, and its meaning sits quietly in the panel's colour. */
 	.answer {
 		margin-top: var(--space-1);
 		color: var(--c-text);
 	}
 	.gloss {
 		margin-left: var(--space-3);
-		color: var(--c-text-2);
+		color: color-mix(in srgb, var(--panel) 60%, transparent);
+	}
+	/* A word's hover stays in the panel's colour, not the accent: red stays red. */
+	.feedback .w:hover {
+		color: var(--panel);
 	}
 	.done {
 		align-items: center;
