@@ -85,20 +85,36 @@
 	});
 
 	/**
-	 * How far down the thread you've come: to the middle of where you are now (or of the
-	 * last thing done, once the course is finished). Kept up as the path reflows.
+	 * The thread the path hangs on: a round-ended piece between each mark and the next,
+	 * with a little air around every mark. The pieces down to where you are now (or to
+	 * the last thing done, once the course is finished) are the walked stretch, in the
+	 * accent. Measured from the marks, and kept up as the path reflows.
 	 */
 	let pathEl = $state();
-	let reached = $state(0);
+	/** @type {{ y1: number, y2: number, walked: boolean }[]} */
+	let thread = $state([]);
+	const AIR = 4; // between a mark's circle and the thread
 	$effect(() => {
 		if (!pathEl) return;
 		cur; // re-measure when you move along
+		learn.done;
+		learn.tests;
 		const measure = () => {
-			const mark = pathEl.querySelector('.node.current .mark') ?? [...pathEl.querySelectorAll('.node.done .mark')].at(-1);
-			if (!mark) return (reached = 0);
-			const a = pathEl.getBoundingClientRect();
-			const b = mark.getBoundingClientRect();
-			reached = Math.max(0, b.top + b.height / 2 - a.top);
+			const top = pathEl.getBoundingClientRect().top;
+			const marks = [...pathEl.querySelectorAll('.mark')].map((m) => {
+				const r = m.getBoundingClientRect();
+				return { el: m, y: r.top + r.height / 2 - top, r: r.height / 2 };
+			});
+			const here = pathEl.querySelector('.node.current .mark') ?? [...pathEl.querySelectorAll('.node.done .mark')].at(-1);
+			const reached = marks.find((m) => m.el === here)?.y ?? -1;
+			const pieces = [];
+			let from = 16; // the thread comes in from above the first mark
+			for (const m of marks) {
+				const to = m.y - m.r - AIR;
+				if (to - from > 4) pieces.push({ y1: from, y2: to, walked: to <= reached });
+				from = m.y + m.r + AIR;
+			}
+			thread = pieces;
 		};
 		measure();
 		const ro = new ResizeObserver(measure);
@@ -165,61 +181,68 @@
 	</header>
 
 	<!-- One path, top to bottom: what you've done fades above, what's next waits below. -->
-	<ol class="path" bind:this={pathEl} style:--reached="{reached}px">
-		{#each UNITS as u, ui (u.id)}
-			{#if ui === 0 || UNITS[ui - 1].level !== u.level}
-				{@const lv = LEVELS[u.level]}
-				<li class="level">
-					<h2 class="level-name"><span class="level-code keep">{u.level}</span>{t(lv?.name ?? '')}</h2>
-					{#if lv}<p class="level-about">{t(lv.about)}</p>{/if}
-				</li>
-			{/if}
-			<li class="unit" class:past={unitState(u) === 'done'} class:ahead={unitState(u) === 'locked'}>
-				<h2 class="section-title"><span class="keep">{u.sr}</span> <span class="en">{t(u.en)}</span></h2>
-				<p class="section-sub">{t(u.about)}</p>
-			</li>
-			{#each stepsOf(u) as n (n.kind + n.id)}
-				{#if n.state === 'current'}
-					<li class="node current">
-						<span class="mark" aria-hidden="true"></span>
-						<div class="focus">
-							<h3 class="focus-title">{n.title}</h3>
-							{#if n.kind === 'lesson'}<p class="preview keep">{preview(LESSON[n.id])}</p>{/if}
-							<div class="focus-bar">
-								<button class="btn btn-primary" onclick={() => run(n)}>
-									{lessonsDone || learn.tests[UNITS[0].id] ? t('Continue') : t('Start')}
-								</button>
-								{#each here(n.id) as p (p.name)}
-									<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
-								{/each}
-							</div>
-						</div>
-					</li>
-				{:else}
-					<li>
-						<button class="row node {n.state}" disabled={n.state === 'locked'} onclick={() => run(n)}>
-							<span class="mark"><Icon name={n.state === 'done' ? 'check' : n.state === 'new' ? 'plus' : n.kind === 'test' ? 'flag' : 'lock'} /></span>
-							<span class="row-title">{n.title}</span>
-							{#each n.kind === 'lesson' ? here(n.id) : [] as p (p.name)}
-								<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
-							{/each}
-							{#if n.state === 'done'}<span class="again on-hover">{n.kind === 'test' ? t('Retake') : t('Redo')}</span>{/if}
-							<!-- Added to the course after you'd passed this point: open whenever you like. -->
-							{#if n.state === 'new'}<span class="chip new">{t('New')}</span>{/if}
-						</button>
+	<div class="path" bind:this={pathEl}>
+		<svg class="thread" aria-hidden="true">
+			{#each thread as s}
+				<line x1="1" x2="1" y1={s.y1} y2={s.y2} class:walked={s.walked} />
+			{/each}
+		</svg>
+		<ol>
+			{#each UNITS as u, ui (u.id)}
+				{#if ui === 0 || UNITS[ui - 1].level !== u.level}
+					{@const lv = LEVELS[u.level]}
+					<li class="level">
+						<h2 class="level-name"><span class="level-code keep">{u.level}</span>{t(lv?.name ?? '')}</h2>
+						{#if lv}<p class="level-about">{t(lv.about)}</p>{/if}
 					</li>
 				{/if}
+				<li class="unit" class:past={unitState(u) === 'done'} class:ahead={unitState(u) === 'locked'}>
+					<h2 class="section-title"><span class="keep">{u.sr}</span> <span class="en">{t(u.en)}</span></h2>
+					<p class="section-sub">{t(u.about)}</p>
+				</li>
+				{#each stepsOf(u) as n (n.kind + n.id)}
+					{#if n.state === 'current'}
+						<li class="node current">
+							<span class="mark" aria-hidden="true"></span>
+							<div class="focus">
+								<h3 class="focus-title">{n.title}</h3>
+								{#if n.kind === 'lesson'}<p class="preview keep">{preview(LESSON[n.id])}</p>{/if}
+								<div class="focus-bar">
+									<button class="btn btn-primary" onclick={() => run(n)}>
+										{lessonsDone || learn.tests[UNITS[0].id] ? t('Continue') : t('Start')}
+									</button>
+									{#each here(n.id) as p (p.name)}
+										<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
+									{/each}
+								</div>
+							</div>
+						</li>
+					{:else}
+						<li>
+							<button class="row node {n.state}" disabled={n.state === 'locked'} onclick={() => run(n)}>
+								<span class="mark"><Icon name={n.state === 'done' ? 'check' : n.state === 'new' ? 'plus' : n.kind === 'test' ? 'flag' : 'lock'} /></span>
+								<span class="row-title">{n.title}</span>
+								{#each n.kind === 'lesson' ? here(n.id) : [] as p (p.name)}
+									<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
+								{/each}
+								{#if n.state === 'done'}<span class="again on-hover">{n.kind === 'test' ? t('Retake') : t('Redo')}</span>{/if}
+								<!-- Added to the course after you'd passed this point: open whenever you like. -->
+								{#if n.state === 'new'}<span class="chip new">{t('New')}</span>{/if}
+							</button>
+						</li>
+					{/if}
+				{/each}
 			{/each}
-		{/each}
-		<!-- Where the path stops for now: it trails off instead of ending. -->
-		<li class="to-come">
-			<span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>
-			<div>
-				<p class="level-name"><span class="level-code keep">B1</span>{t('To be continued')}</p>
-				<p class="level-about">{t('New lessons will show up here as they’re written')}</p>
-			</div>
-		</li>
-	</ol>
+			<!-- Where the path stops for now: it trails off instead of ending. -->
+			<li class="to-come">
+				<span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>
+				<div>
+					<p class="level-name"><span class="level-code keep">B1</span>{t('To be continued')}</p>
+					<p class="level-about">{t('New lessons will show up here as they’re written')}</p>
+				</div>
+			</li>
+		</ol>
+	</div>
 {/if}
 
 <style>
@@ -227,24 +250,27 @@
 		position: relative;
 		max-width: 720px;
 	}
-	/* The thread the path hangs on, through the middle of every mark. */
-	.path::before {
-		content: '';
+	/* The thread the path hangs on, through the middle of every mark, in round-ended pieces. */
+	.thread {
 		position: absolute;
 		left: 17px;
-		top: var(--space-4);
-		bottom: var(--space-4);
+		top: 0;
 		width: 2px;
-		border-radius: 1px;
-		/* The stretch you've walked is in the accent, from the top down to where you are. */
-		--walked: max(0px, calc(var(--reached, 0px) - var(--space-4)));
-		background: linear-gradient(
-			to bottom,
-			color-mix(in srgb, var(--c-accent) 60%, var(--c-bg)) var(--walked),
-			var(--c-surface-hover) var(--walked)
-		);
+		height: 100%;
+		overflow: visible;
+		pointer-events: none;
 		/* Comes out of nothing and trails off, rather than starting and stopping on a hard edge. */
 		mask-image: linear-gradient(to bottom, transparent, #000 120px, #000 calc(100% - 160px), transparent);
+	}
+	.thread line {
+		stroke: var(--c-surface-hover);
+		stroke-width: 2;
+		stroke-linecap: round;
+		transition: stroke var(--dur-base) var(--ease-out);
+	}
+	/* The stretch you've walked is in the accent, from the top down to where you are. */
+	.thread line.walked {
+		stroke: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg));
 	}
 	.unit {
 		position: relative;
@@ -359,14 +385,38 @@
 		width: 36px;
 		height: 36px;
 		border-radius: 50%;
-		background: var(--c-bg); /* covers the thread behind it */
+		background: transparent; /* the thread stops short of it, so nothing to cover */
 		transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 		color: var(--c-text-3);
 	}
 	.node.done .mark {
 		color: color-mix(in srgb, var(--c-accent) 60%, var(--c-bg));
 	}
-	.row.node:not(:disabled):hover .mark {
+	/*
+	 * Hovered, a row lights up from its title on: the thread and the mark on it stay
+	 * clear, and the mark gets its own lit circle on the thread instead.
+	 */
+	.row.node {
+		isolation: isolate;
+	}
+	.row.node:hover,
+	.row.node:focus-visible {
+		background: none;
+	}
+	.row.node::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0 0 0 56px; /* just right of the mark */
+		border-radius: var(--radius-md);
+		transition: background-color var(--dur-fast) var(--ease-out);
+	}
+	.row.node:not(:disabled):hover::before,
+	.row.node:focus-visible::before {
+		background: var(--c-surface-hover);
+	}
+	.row.node:not(:disabled):hover .mark,
+	.row.node:focus-visible .mark {
 		background: var(--c-surface-hover);
 	}
 	.node.done:hover .mark {
