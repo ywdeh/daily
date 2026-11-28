@@ -1,6 +1,7 @@
 <script>
 	import { onMount, tick, untrack } from 'svelte';
 	import { DUR, glideSizes } from '#lib/motion.js';
+	import { setSfx } from '#lib/sfx.js';
 	import { page } from '$app/state';
 	import { goto, onNavigate } from '$app/navigation';
 	import { Hub, setHub } from '#lib/hub.svelte.js';
@@ -44,6 +45,8 @@
 			.startViewTransition(() => glideSizes(roots, swap))
 			.finished.finally(() => delete root.dataset.langTo);
 	});
+	// The Sounds setting, for every small sound on the site (lesson ones included).
+	$effect(() => setSfx(hub.data.settings.sfx));
 	$effect(() => {
 		document.documentElement.lang = hub.data.settings.lang;
 		localStorage.setItem('hub-lang', hub.data.settings.lang); // for the sign-in page

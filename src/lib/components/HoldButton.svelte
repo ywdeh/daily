@@ -4,6 +4,7 @@
 	// so a field can take its place at the same size.
 	import Icon from './Icon.svelte';
 	import { t } from '#lib/i18n.svelte.js';
+	import { sfx } from '#lib/sfx.js';
 
 	/** @type {{ icon: string, label: string, onhold: (width: number) => void, tone?: 'accent' | 'danger', ms?: number }} */
 	let { icon, label, onhold, tone = 'accent', ms = 2000 } = $props();
@@ -17,6 +18,7 @@
 		holding = true;
 		timer = setTimeout(() => {
 			holding = false;
+			sfx.hold(); // filled: you can let go
 			onhold(el.offsetWidth);
 		}, ms);
 	}

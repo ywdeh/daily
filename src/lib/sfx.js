@@ -1,6 +1,13 @@
-// Small sounds for the lessons, made in the browser (no files to load): short, soft
-// sine and triangle notes through a gentle low-pass, quiet under the spoken words.
-// The first one plays from a click or key press, which is what lets a page make sound.
+// Small sounds, made in the browser (no files to load): short, soft sine and triangle
+// notes through a gentle low-pass, quiet under the spoken words. Only where a sound says
+// something counted: answers in lessons, ticks and counts on Today, a hold finishing,
+// an undo. Nothing on hover, menus, pages or typing. The first one plays from a click or
+// key press, which is what lets a page make sound.
+
+/** The Sounds setting, kept in step by the app's layout. Off, nothing here plays. */
+let on = true;
+/** @param {boolean} v */
+export const setSfx = (v) => (on = v);
 
 /** @type {AudioContext | null} */
 let ctx = null;
@@ -31,6 +38,7 @@ function audio() {
  * @param {{ type?: OscillatorType, level?: number, to?: number }} [o]  `to` glides the pitch
  */
 function note(freq, at, len, { type = 'sine', level = 1, to } = {}) {
+	if (!on) return;
 	const a = audio();
 	if (!a || !out) return;
 	const t0 = a.currentTime + at;
@@ -49,6 +57,8 @@ function note(freq, at, len, { type = 'sine', level = 1, to } = {}) {
 
 // Notes, Hz.
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, A5 = 880, C6 = 1046.5, E6 = 1318.5;
+// Counting up a routine like "water x8" climbs this scale, a step a press.
+const STEPS = [C5, 587.33, E5, G5, A5, C6, 1174.7, E6, 1568, 1760];
 
 export const sfx = {
 	/** Placing a word, picking a letter, choosing a word to pair: barely there. */
@@ -62,5 +72,21 @@ export const sfx = {
 	/** A lesson, practice or passed checkpoint: a little chord going up. */
 	done: () => [C5, E5, G5, C6, E6].forEach((f, i) => note(f, i * 0.075, 0.5 + i * 0.06, { level: 0.55 })),
 	/** A checkpoint not passed yet: two calm notes, settling, not sad. */
-	nearly: () => (note(G5, 0, 0.22, { level: 0.5 }), note(E5, 0.12, 0.36, { level: 0.5 }))
+	nearly: () => (note(G5, 0, 0.22, { level: 0.5 }), note(E5, 0.12, 0.36, { level: 0.5 })),
+
+	// ---- Elsewhere ----
+	/** Ticked done. */
+	tick: () => note(A5, 0, 0.2, { level: 0.6 }),
+	/** Unticked, or one taken off a count: a small step down. */
+	untick: () => note(900, 0, 0.07, { level: 0.3, to: 700 }),
+	/** One more on a count, the nth: each a step higher than the last. */
+	count: (/** @type {number} */ n) => note(STEPS[Math.min(Math.max(n, 1), STEPS.length) - 1], 0, 0.18, { level: 0.55 }),
+	/** A count reaching its goal: three quick notes up. */
+	goal: () => [G5, C6, E6].forEach((f, i) => note(f, i * 0.07, 0.34, { level: 0.5 })),
+	/** The last open thing of the day done: the lesson's right answer, a touch longer. */
+	allDone: () => (note(E5, 0, 0.18, { level: 0.75 }), note(A5, 0.09, 0.22, { level: 0.75 }), note(E6, 0.18, 0.4, { level: 0.5 })),
+	/** A hold button filled to the end: one low, soft note. */
+	hold: () => note(196, 0, 0.3, { level: 0.9 }),
+	/** Undo: a quick sweep down, things going back. */
+	undo: () => note(880, 0, 0.16, { level: 0.4, to: 440 })
 };

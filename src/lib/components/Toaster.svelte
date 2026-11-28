@@ -3,6 +3,7 @@
 	import { fly, fade } from 'svelte/transition';
 	import { DUR, ease } from '#lib/motion.js';
 	import { toasts, dismiss } from '#lib/toasts.svelte.js';
+	import { sfx } from '#lib/sfx.js';
 </script>
 
 <div class="toaster" aria-live="polite">
@@ -19,6 +20,7 @@
 					class="action"
 					onclick={() => {
 						t.action.run();
+						sfx.undo(); // every toast's action is an undo
 						dismiss(t.id);
 					}}>{t.action.label}</button
 				>

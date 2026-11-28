@@ -8,6 +8,7 @@
 	import { isSealed, unseal, reseal } from '#lib/seal.svelte.js';
 	import { DUR, ease, rowIn, rowOut } from '#lib/motion.js';
 	import { toast } from '#lib/toasts.svelte.js';
+	import { sfx } from '#lib/sfx.js';
 	import { addDays, diffDays, fromKey, greeting, weekOf, weekdaysMin } from '#lib/dates.js';
 	import { t, plural, locale } from '#lib/i18n.svelte.js';
 	import Icon from '#lib/components/Icon.svelte';
@@ -114,17 +115,39 @@
 		day = addDays(day, n);
 	}
 
+	/** Nothing left open on the day: every routine and every task done. */
+	function allDone() {
+		const p = hub.progress(day);
+		const list = hub.tasksFor(day);
+		return p.total + list.length > 0 && p.done === p.total && list.every((x) => hub.isTaskDone(x, day));
+	}
+	/**
+	 * Runs a change that can tick something off, with its sound: `sound` picks one from
+	 * the result, unless this was the last open thing of the day, which gets its own.
+	 * @param {() => any} fn
+	 * @param {(result: any) => void} sound
+	 */
+	function ticking(fn, sound) {
+		const before = allDone();
+		const result = fn();
+		if (!before && allDone()) sfx.allDone();
+		else sound(result);
+		return result;
+	}
 	/** Runs a routine change and celebrates when it completes the day. */
-	function changeRoutine(fn) {
+	function changeRoutine(fn, sound) {
 		if (isFuture || sealed) return;
 		const wasComplete = progress.done === progress.total;
-		fn();
+		ticking(fn, sound);
 		const p = hub.progress(day);
 		if (!wasComplete && p.total > 0 && p.done === p.total) toast(isToday ? t('Every routine done for today') : t('Every routine done for that day'));
 	}
-	const toggleRoutine = (id) => changeRoutine(() => hub.toggleRoutine(id, day));
-	const addOne = (id) => changeRoutine(() => hub.bump(id, day, 1));
-	const removeOne = (id) => changeRoutine(() => hub.bump(id, day, -1));
+	const tickSound = (done) => (done ? sfx.tick() : sfx.untick());
+	const toggleRoutine = (id) => changeRoutine(() => hub.toggleRoutine(id, day), tickSound);
+	// Each glass of water a step up the scale; the one that reaches the goal, a little flourish.
+	const addOne = (id) => changeRoutine(() => hub.bump(id, day, 1), (n) => (n === hub.goalOf(id) ? sfx.goal() : sfx.count(n)));
+	const removeOne = (id) => changeRoutine(() => hub.bump(id, day, -1), () => sfx.untick());
+	const toggleTask = (id) => ticking(() => hub.toggleTask(id, day), tickSound);
 
 	function addRoutine(e) {
 		e.preventDefault();
@@ -153,7 +176,7 @@
 		if (sealed) return sealedMenu();
 		const tomorrow = addDays(day, 1);
 		return [
-			{ label: done ? t('Mark as not done') : t('Mark as done'), icon: 'check', run: () => hub.toggleTask(task.id, day) },
+			{ label: done ? t('Mark as not done') : t('Mark as done'), icon: 'check', run: () => toggleTask(task.id) },
 			{ label: t('Rename'), icon: 'edit', run: () => startEdit(task) },
 			!done && { label: isToday ? t('Move to tomorrow') : t('Move to the next day'), icon: 'right', run: () => {
 				hub.updateTask(task.id, { date: tomorrow });
@@ -343,7 +366,7 @@
 				{#each tasks as { t: task, done } (task.id)}
 					{@const carried = hub.carriedDays(task, day)}
 					<li class="row" class:done use:menu={() => taskMenu(task, done)} animate:flip={{ duration: DUR.base, easing: ease }} transition:slide={{ duration: DUR.base, easing: ease }}>
-						<Checkbox round checked={done} label={task.title} disabled={sealed} onchange={() => hub.toggleTask(task.id, day)} />
+						<Checkbox round checked={done} label={task.title} disabled={sealed} onchange={() => toggleTask(task.id)} />
 						{#if editingId === task.id}
 							<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other"
 								class="inline-input edit"
@@ -357,7 +380,7 @@
 								aria-label={t('Edit task')}
 							/>
 						{:else}
-							<button class="row-title" disabled={sealed} ondblclick={() => startEdit(task)} onclick={() => hub.toggleTask(task.id, day)}>{task.title}</button>
+							<button class="row-title" disabled={sealed} ondblclick={() => startEdit(task)} onclick={() => toggleTask(task.id)}>{task.title}</button>
 						{/if}
 						{#if carried > 0 && !done}
 							<span class="chip">

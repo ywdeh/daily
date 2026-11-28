@@ -39,7 +39,8 @@ export const STARTER_ROUTINES = [
 	{ id: 'starter-water', title: 'Drink a glass of water', goal: 2 }
 ];
 /** Settings anyone gets until they pick otherwise. Only differences from these are saved. */
-export const DEFAULT_SETTINGS = { name: '', theme: 'system', accent: 'mood', lang: 'en', sound: true }; // match device, match mood, English, words said aloud
+// Match device, match mood, English, lessons with sound, small sounds across the site.
+export const DEFAULT_SETTINGS = { name: '', theme: 'system', accent: 'mood', lang: 'en', sound: true, sfx: true };
 
 /** Only the settings that differ from the defaults; the rest follow the defaults. */
 const ownSettings = (s) => Object.fromEntries(Object.entries(s).filter(([k, v]) => DEFAULT_SETTINGS[k] !== v));

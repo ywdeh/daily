@@ -6,6 +6,7 @@
 	import { glide } from '#lib/glide.js';
 	import { toast } from '#lib/toasts.svelte.js';
 	import { todayKey } from '#lib/dates.js';
+	import { sfx, setSfx } from '#lib/sfx.js';
 	import { t, ago, LANGS, locale } from '#lib/i18n.svelte.js';
 
 	/**
@@ -224,6 +225,15 @@
 				{#each LANGS as l}
 					<button aria-pressed={hub.data.settings.lang === l.v} onclick={() => (hub.data.settings.lang = l.v)}>{l.l}</button>
 				{/each}
+			</div>
+		</div>
+
+		<!-- Small sounds for ticks, counts, answers and undo. Turning them on plays one, so you hear what they're like. -->
+		<div class="field">
+			<span class="field-name">{t('Sounds')}</span>
+			<div class="segmented has-glide" role="group" aria-label={t('Sounds')} use:glide={'[aria-pressed="true"]'}>
+				<button aria-pressed={hub.data.settings.sfx} onclick={() => ((hub.data.settings.sfx = true), setSfx(true), sfx.tick())}>{t('On')}</button>
+				<button aria-pressed={!hub.data.settings.sfx} onclick={() => (hub.data.settings.sfx = false)}>{t('Off')}</button>
 			</div>
 		</div>
 	</section>
