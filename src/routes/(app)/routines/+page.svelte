@@ -57,7 +57,7 @@
 
 	function remove(r) {
 		const undo = hub.removeRoutine(r.id);
-		toast(t('Removed “{title}”', { title: r.title }), { action: { label: t('Undo'), run: undo } });
+		toast(t('Removed "{title}"', { title: r.title }), { action: { label: t('Undo'), run: undo } });
 	}
 
 	function itemMenu(r, i, node) {
@@ -97,7 +97,7 @@
 
 <form class="add" onsubmit={add}>
 	<Icon name="plus" />
-	<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like “Stretch” or “Water x8”')} bind:value={title} aria-label={t('New daily routine')} />
+	<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like "Stretch" or "Water x8"')} bind:value={title} aria-label={t('New daily routine')} />
 	{#if title.trim()}
 		<div class="new-days" transition:slide={{ axis: 'x', duration: DUR.base, easing: ease }}><DayPicker {days} onchange={(d) => (days = d)} /></div>
 		<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast }}>{t('Add')}</button>

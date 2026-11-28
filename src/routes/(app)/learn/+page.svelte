@@ -49,7 +49,7 @@
 			key: ++sessionKey,
 			mode: 'test',
 			title: t('Checkpoint: {unit}', { unit: t(UNIT[unitId].en) }),
-			tip: learn.tests[unitId] ? '' : 'Ten questions from this unit, no new words. Get 8 right to move on.',
+			tip: learn.tests[unitId] ? '' : 'Ten questions from this unit, no new words. Get 8 right to move on',
 			steps: testSteps(unitId),
 			finish: (r) => r.passed && hub.passCheckpoint(unitId),
 			next: pathIndex('test', unitId) + 1

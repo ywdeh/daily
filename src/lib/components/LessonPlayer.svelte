@@ -286,7 +286,7 @@
 			<div class="badge" class:fail={!passed}><Icon name={passed ? 'check' : 'reset'} size={40} /></div>
 			{#if mode === 'test'}
 				<h2 class="headline">{passed ? t('Checkpoint passed') : t('Nearly there')}</h2>
-				<p class="muted">{t('{n} of {total} right.', { n: right, total: asked })} {passed ? t('On to the next part') : t('You need {n}. Have another go whenever you like', { n: Math.ceil(asked * PASS) })}</p>
+				<p class="muted">{t('{n} of {total} right', { n: right, total: asked })}, {passed ? t('On to the next part') : t('You need {n}. Have another go whenever you like', { n: Math.ceil(asked * PASS) })}</p>
 			{:else if mode === 'practice'}
 				<h2 class="headline">{t('Practice done')}</h2>
 				<p class="muted">{t('{n} of {total} right first time. Those words are refreshed', { n: right, total: asked })}</p>

@@ -185,7 +185,7 @@
 						'sep',
 						{ label: t('Remove routine'), icon: 'trash', danger: true, run: () => {
 							const undo = hub.removeRoutine(r.id);
-							toast(t('Removed “{title}”', { title: r.title }), { action: { label: t('Undo'), run: undo } });
+							toast(t('Removed "{title}"', { title: r.title }), { action: { label: t('Undo'), run: undo } });
 						} }
 					])
 		];
@@ -284,7 +284,7 @@
 
 			{#if !sealed}<form class="add" onsubmit={addRoutine}>
 				<Icon name="plus" />
-				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like “Stretch” or “Water x8”')} bind:value={newRoutine} aria-label={t('New daily routine')} />
+				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like "Stretch" or "Water x8"')} bind:value={newRoutine} aria-label={t('New daily routine')} />
 				{#if newRoutine.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast }}>{t('Add')}</button>{/if}
 			</form>{/if}
 

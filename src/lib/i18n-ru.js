@@ -61,7 +61,7 @@ export const RU = {
 	'Reset to zero': 'Сбросить до нуля',
 	'Edit in Routines': 'Изменить в привычках',
 	'Remove routine': 'Удалить привычку',
-	'Removed “{title}”': 'Удалено «{title}»',
+	'Removed "{title}"': 'Удалено "{title}"',
 	'Two weeks': 'Две недели',
 	'Previous day': 'Предыдущий день',
 	'Next day': 'Следующий день',
@@ -70,7 +70,7 @@ export const RU = {
 	Tasks: 'Задачи',
 	'{n} of {goal}': '{n} из {goal}',
 	'{n} {days} in a row': '{n} {days} подряд',
-	'Add a routine, like “Stretch” or “Water x8”': 'Добавить привычку, например «Растяжка» или «Вода x8»',
+	'Add a routine, like "Stretch" or "Water x8"': 'Добавить привычку, например "Растяжка" или "Вода x8"',
 	'New daily routine': 'Новая ежедневная привычка',
 	Add: 'Добавить',
 	'Edit task': 'Изменить задачу',
@@ -129,7 +129,7 @@ export const RU = {
 	'No notes match': 'Ничего не найдено',
 	'No notes yet': 'Заметок пока нет',
 	'No content': 'Пусто',
-	'Deleted “{title}”': 'Удалено «{title}»',
+	'Deleted "{title}"': 'Удалено "{title}"',
 
 	// ---- settings
 	'New name': 'Новое имя',
@@ -198,12 +198,12 @@ export const RU = {
 	Passed: 'Пройдено',
 	Retake: 'Пересдать',
 	'Checkpoint: {unit}': 'Проверка: {unit}',
-	'Ten questions from this unit, no new words. Get 8 right to move on.':
-		'Десять вопросов по разделу, без новых слов. Ответьте верно на 8, чтобы идти дальше.',
+	'Ten questions from this unit, no new words. Get 8 right to move on':
+		'Десять вопросов по разделу, без новых слов. Ответьте верно на 8, чтобы идти дальше',
 	Leave: 'Выйти',
 	'Checkpoint passed': 'Проверка пройдена',
 	'Nearly there': 'Почти получилось',
-	'{n} of {total} right.': 'Верно {n} из {total}.',
+	'{n} of {total} right': 'Верно {n} из {total}',
 	'On to the next part': 'Можно идти дальше',
 	'You need {n}. Have another go whenever you like': 'Нужно {n}. Попробуйте ещё раз, когда захотите',
 	'Practice done': 'Повторение окончено',
