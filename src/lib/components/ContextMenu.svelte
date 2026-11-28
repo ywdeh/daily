@@ -84,7 +84,7 @@
 				</button>
 			{/if}
 		{:else}
-			<p class="none">{t('Nothing to do here')}</p>
+			<p class="none">{t('nothing to do here')}</p>
 		{/each}
 	</div>
 {/if}
@@ -95,7 +95,6 @@
 		z-index: 60;
 		min-width: 220px;
 		padding: 6px;
-		text-transform: lowercase;
 		border-radius: var(--radius-md);
 		background: var(--c-surface);
 		box-shadow: var(--shadow-pop);

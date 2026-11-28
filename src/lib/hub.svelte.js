@@ -40,8 +40,8 @@ const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(3
  * delete one, they become your own list; adding a routine of your own replaces them.
  */
 export const STARTER_ROUTINES = [
-	{ id: 'starter-stretch', title: 'Stretch' },
-	{ id: 'starter-water', title: 'Drink a glass of water', goal: 2 }
+	{ id: 'starter-stretch', title: 'stretch' },
+	{ id: 'starter-water', title: 'drink a glass of water', goal: 2 }
 ];
 /** Settings anyone gets until they pick otherwise. Only differences from these are saved. */
 // Match device, match mood, English, lessons with sound, small sounds across the site.
@@ -429,14 +429,14 @@ export class Hub {
 	 */
 	async clearAll(code) {
 		await this.flush(); // nothing half-saved may land after the wipe
-		if (this.halted) return 'This tab is out of date, reload first';
+		if (this.halted) return 'this tab is out of date, reload first';
 		const res = await fetch('/api/clear', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ code })
 		}).catch(() => null);
-		if (!res) return 'Couldn’t reach the hub, try again';
-		if (!res.ok) return (await res.json().catch(() => ({}))).error ?? 'Something went wrong';
+		if (!res) return 'couldn’t reach the hub, try again';
+		if (!res.ok) return (await res.json().catch(() => ({}))).error ?? 'something went wrong';
 		clearTimeout(this.#timer);
 		this.#dirty = false;
 		this.rev = 0; // the server has nothing now

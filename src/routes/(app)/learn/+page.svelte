@@ -27,8 +27,8 @@
 
 	/** What the two levels mean, said once where each begins (CEFR, the European scale). */
 	const LEVELS = {
-		A1: { name: 'Beginner', about: 'Say who you are, count, order, find your way and read signs, in short set phrases' },
-		A2: { name: 'Elementary', about: 'Talk about your day, yesterday and tomorrow, and get through shops, trips and the doctor' }
+		A1: { name: 'beginner', about: 'say who you are, count, order, find your way and read signs, in short set phrases' },
+		A2: { name: 'elementary', about: 'talk about your day, yesterday and tomorrow, and get through shops, trips and the doctor' }
 	};
 
 	function startLesson(id) {
@@ -49,8 +49,8 @@
 		session = {
 			key: ++sessionKey,
 			mode: 'test',
-			title: t('Checkpoint: {unit}', { unit: t(UNIT[unitId].en) }),
-			tip: learn.tests[unitId] ? '' : 'Ten questions from this unit, no new words. Get 8 right to move on',
+			title: t('checkpoint: {unit}', { unit: t(UNIT[unitId].en) }),
+			tip: learn.tests[unitId] ? '' : 'ten questions from this unit, no new words. get 8 right to move on',
 			steps: testSteps(unitId),
 			finish: (r) => r.passed && hub.passCheckpoint(unitId),
 			next: pathIndex('test', unitId) + 1
@@ -58,7 +58,7 @@
 	}
 
 	function startPractice() {
-		session = { key: ++sessionKey, mode: 'practice', title: t('Practice'), steps: practiceSteps(learn, hub.today), finish: () => hub.finishPractice() };
+		session = { key: ++sessionKey, mode: 'practice', title: t('practice'), steps: practiceSteps(learn, hub.today), finish: () => hub.finishPractice() };
 	}
 
 	function open(i) {
@@ -127,7 +127,7 @@
 
 	/** Every step of a unit in order, its lessons then its checkpoint, with where you stand on it. */
 	const stepsOf = (u) =>
-		[...u.lessons.map((l) => ({ kind: 'lesson', id: l.id, title: t(l.title) })), { kind: 'test', id: u.id, title: t('Checkpoint') }].map((n) => ({
+		[...u.lessons.map((l) => ({ kind: 'lesson', id: l.id, title: t(l.title) })), { kind: 'test', id: u.id, title: t('checkpoint') }].map((n) => ({
 			...n,
 			state: nodeState(pathIndex(n.kind, n.id))
 		}));
@@ -136,21 +136,24 @@
 		return states.every((x) => x === 'done' || x === 'new') ? 'done' : states.includes('current') ? 'current' : 'locked';
 	};
 	const run = (n) => (n.kind === 'lesson' ? startLesson(n.id) : startTest(n.id));
+	/** How far into a unit you are: only said for the one you're in. */
+	const unitCount = (u) => {
+		const steps = stepsOf(u);
+		return t('{n} of {total} done', { n: steps.filter((n) => n.state === 'done').length, total: steps.length });
+	};
 
+	// Above the title only when there's something to say: a finished course or a streak.
 	const kicker = $derived(
 		cur >= PATH.length
-			? t('You’ve finished the course')
+			? t('you’ve finished the course')
 			: hub.learnStreak >= 2
 				? t('{n} {days} in a row', { n: hub.learnStreak, days: plural(hub.learnStreak, 'day', 'days') })
-				: t('A little every day')
-	);
-	const summary = $derived(
-		t('{done} of {all} lessons, {words} {wordsWord}', { done: lessonsDone, all: lessonsAll, words: wordsMet, wordsWord: plural(wordsMet, 'word', 'words') })
+				: ''
 	);
 	const studiedToday = $derived(hub.people.filter((p) => p.learnedToday).map((p) => p.name));
 </script>
 
-<svelte:head><title>{t('Learn').toLowerCase()}</title></svelte:head>
+<svelte:head><title>{t('learn')}</title></svelte:head>
 
 {#if session}
 	{#key session.key}
@@ -166,17 +169,27 @@
 	{/key}
 {:else}
 	<header class="hero">
-		<p class="kicker">{kicker}</p>
-		<h1 class="headline">{t('Serbian')}</h1>
+		{#if kicker}<p class="kicker">{kicker}</p>{/if}
+		<h1 class="headline">{t('serbian')}</h1>
 		<div class="hero-bar">
+			<!-- The numbers worth knowing, big enough to read at a glance. -->
+			<dl class="stats tabular">
+				<div class="stat">
+					<dd>{lessonsDone}<span class="of">/{lessonsAll}</span></dd>
+					<dt>{plural(lessonsAll, 'lesson', 'lessons')}</dt>
+				</div>
+				<div class="stat">
+					<dd>{wordsMet}</dd>
+					<dt>{plural(wordsMet, 'word', 'words')}</dt>
+				</div>
+			</dl>
 			{#if wordsMet >= 4}
 				<button class="btn btn-soft" onclick={startPractice}>
-					<Icon name="reset" />{t('Practice')}{#if due}<span class="count">{due}</span>{/if}
+					<Icon name="reset" />{t('practice')}{#if due}<span class="count">{due}</span>{/if}
 				</button>
 			{/if}
-			<p class="hero-note tabular">{summary}</p>
-			{#if studiedToday.length}<p class="hero-note">{t('{names} studied today', { names: studiedToday.join(', ') })}</p>{/if}
 		</div>
+		{#if studiedToday.length}<p class="together">{t('{names} studied today', { names: studiedToday.join(', ') })}</p>{/if}
 	</header>
 
 	<!-- One path, top to bottom: what you've done fades above, what's next waits below. -->
@@ -191,13 +204,14 @@
 				{#if ui === 0 || UNITS[ui - 1].level !== u.level}
 					{@const lv = LEVELS[u.level]}
 					<li class="level">
-						<h2 class="level-name"><span class="level-code keep">{u.level}</span>{t(lv?.name ?? '')}</h2>
+						<h2 class="level-name"><span class="level-code">{u.level.toLowerCase()}</span>{t(lv?.name ?? '')}</h2>
 						{#if lv}<p class="level-about">{t(lv.about)}</p>{/if}
 					</li>
 				{/if}
-				<li class="unit" class:past={unitState(u) === 'done'} class:ahead={unitState(u) === 'locked'}>
-					<h2 class="section-title"><span class="keep">{u.sr}</span> <span class="en">{t(u.en)}</span></h2>
-					<p class="section-sub">{t(u.about)}</p>
+				{@const state = unitState(u)}
+				<li class="unit" class:past={state === 'done'} class:ahead={state === 'locked'}>
+					<h2 class="unit-title">{u.sr} <span class="en">{t(u.en)}</span></h2>
+					{#if state === 'current'}<p class="unit-count tabular">{unitCount(u)}</p>{/if}
 				</li>
 				{#each stepsOf(u) as n (n.kind + n.id)}
 					{#if n.state === 'current'}
@@ -205,13 +219,13 @@
 							<span class="mark" aria-hidden="true"></span>
 							<div class="focus">
 								<h3 class="focus-title">{n.title}</h3>
-								{#if n.kind === 'lesson'}<p class="preview keep">{preview(LESSON[n.id])}</p>{/if}
+								{#if n.kind === 'lesson'}<p class="preview">{preview(LESSON[n.id])}</p>{/if}
 								<div class="focus-bar">
 									<button class="btn btn-primary" onclick={() => run(n)}>
-										{lessonsDone || learn.tests[UNITS[0].id] ? t('Continue') : t('Start')}
+										{lessonsDone || learn.tests[UNITS[0].id] ? t('continue') : t('start')}
 									</button>
 									{#each here(n.id) as p (p.name)}
-										<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
+										<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span>{p.name}</span>
 									{/each}
 								</div>
 							</div>
@@ -219,14 +233,19 @@
 					{:else}
 						<li>
 							<button class="row node {n.state}" disabled={n.state === 'locked'} onclick={() => run(n)}>
-								<span class="mark"><Icon name={n.state === 'done' ? 'check' : n.state === 'new' ? 'plus' : n.kind === 'test' ? 'flag' : 'lock'} /></span>
+								<span class="mark">
+									{#if n.state === 'done'}<Icon name="check" />
+									{:else if n.state === 'new'}<Icon name="plus" />
+									{:else if n.kind === 'test'}<Icon name="flag" />
+									{:else}<span class="pip"></span>{/if}
+								</span>
 								<span class="row-title">{n.title}</span>
 								{#each n.kind === 'lesson' ? here(n.id) : [] as p (p.name)}
-									<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span><span class="keep">{p.name}</span></span>
+									<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span>{p.name}</span>
 								{/each}
-								{#if n.state === 'done'}<span class="again on-hover">{n.kind === 'test' ? t('Retake') : t('Redo')}</span>{/if}
+								{#if n.state === 'done'}<span class="again on-hover">{n.kind === 'test' ? t('retake') : t('redo')}</span>{/if}
 								<!-- Added to the course after you'd passed this point: open whenever you like. -->
-								{#if n.state === 'new'}<span class="chip new">{t('New')}</span>{/if}
+								{#if n.state === 'new'}<span class="chip new">{t('new')}</span>{/if}
 							</button>
 						</li>
 					{/if}
@@ -236,8 +255,8 @@
 			<li class="to-come">
 				<span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>
 				<div>
-					<p class="level-name"><span class="level-code keep">B1</span>{t('To be continued')}</p>
-					<p class="level-about">{t('New lessons will show up here as they’re written')}</p>
+					<p class="level-name"><span class="level-code">b1</span>{t('to be continued')}</p>
+					<p class="level-about">{t('new lessons will show up here as they’re written')}</p>
 				</div>
 			</li>
 		</ol>
@@ -275,10 +294,49 @@
 		stroke-width: 3;
 		stroke-dasharray: none;
 	}
+	/* The numbers under the title: big figures, a small word beside each. */
+	.stats {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-10);
+		margin-right: var(--space-6);
+	}
+	.stat {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+	}
+	.stat dd {
+		font-size: var(--text-xl);
+		font-weight: var(--weight-semibold);
+		letter-spacing: var(--track-xl);
+	}
+	.stat .of {
+		color: var(--c-text-3);
+		font-weight: var(--weight-regular);
+	}
+	.stat dt {
+		color: var(--c-text-2);
+	}
+	.together {
+		margin-top: var(--space-5);
+		color: var(--c-text-3);
+	}
 	.unit {
 		position: relative;
-		padding: var(--space-16) 0 var(--space-4) 52px;
+		padding: var(--space-24) 0 var(--space-5) 52px;
 		transition: opacity var(--dur-base) var(--ease-out);
+	}
+	.unit-title {
+		font-size: var(--text-xl);
+		font-weight: var(--weight-semibold);
+		letter-spacing: var(--track-xl);
+		line-height: var(--leading-snug);
+	}
+	.unit-count {
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+		color: var(--c-text-3);
 	}
 	li:first-child.unit {
 		padding-top: 0;
@@ -286,7 +344,7 @@
 	/* Where a level begins: its code, its name, and one line of what it gets you. */
 	.level {
 		position: relative;
-		padding: var(--space-20) 0 0 52px;
+		padding: var(--space-24) 0 0 52px;
 	}
 	li:first-child.level {
 		padding-top: 0;
@@ -324,7 +382,7 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-4);
-		padding-top: var(--space-20);
+		padding-top: var(--space-24);
 	}
 	.to-come .mark {
 		height: 28px; /* centred on the pill's line */
@@ -352,12 +410,11 @@
 		font-weight: var(--weight-regular);
 	}
 	/* Behind you and ahead of you: quiet. Hover brings the past back to read. */
-	.unit.past .section-title,
-	.unit.past .en,
-	.unit.past .section-sub {
+	.unit.past .unit-title,
+	.unit.past .en {
 		color: var(--c-text-3);
 	}
-	.unit.ahead .section-title,
+	.unit.ahead .unit-title,
 	.unit.ahead .en {
 		color: var(--c-text-2);
 	}
@@ -376,6 +433,13 @@
 	}
 	.node.locked .mark {
 		color: color-mix(in srgb, var(--c-text-3) 70%, var(--c-bg));
+	}
+	/* A lesson not open yet: just a small dot on the thread, no lock on every row. */
+	.pip {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
 	}
 	.mark {
 		flex: none;
@@ -439,7 +503,7 @@
 	.node.current {
 		display: flex;
 		gap: var(--space-4);
-		padding: var(--space-6) 0 var(--space-8);
+		padding: var(--space-8) 0 var(--space-10);
 	}
 	/* You are here: a lit dot on the thread, breathing slowly. */
 	.node.current .mark {
@@ -465,7 +529,8 @@
 	}
 	.focus {
 		min-width: 0;
-	}	.focus-title {
+	}
+	.focus-title {
 		font-size: var(--text-2xl);
 		font-weight: var(--weight-semibold);
 		letter-spacing: var(--track-2xl);
@@ -481,7 +546,7 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-4);
-		margin-top: var(--space-6);
+		margin-top: var(--space-8);
 	}
 
 	/* Someone else on this lesson: their name and the colour of their day. */

@@ -35,13 +35,13 @@ export function weekOf(key) {
 }
 
 const SHORT = {
-	en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-	ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
+	en: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+	ru: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 };
 // Two letters, so no two days look alike (one letter made two T's and two S's).
 const MIN = {
-	en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
-	ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
+	en: ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'],
+	ru: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 };
 /** Weekday names in the interface language, Sunday first: weekdaysShort()[0] is Sunday. */
 export const weekdaysShort = () => SHORT[i18n.lang] ?? SHORT.en;
@@ -49,24 +49,24 @@ export const weekdaysMin = () => MIN[i18n.lang] ?? MIN.en;
 /** Display order, Monday first. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-/** "Nov 27" (with the year when it isn't this one), in the interface language. */
+/** "nov 27" (with the year when it isn't this one), in the interface language. */
 export function formatShort(key) {
 	const d = fromKey(key);
 	const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-	return d.toLocaleDateString(locale(), { month: 'short', day: 'numeric', year });
+	return d.toLocaleDateString(locale(), { month: 'short', day: 'numeric', year }).toLowerCase();
 }
 
-/** "Friday, November 27" (with the year when it isn't this one). */
+/** "friday, november 27" (with the year when it isn't this one). */
 export function formatLong(key) {
 	const d = fromKey(key);
 	const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-	return d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric', year });
+	return d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric', year }).toLowerCase();
 }
 
 export function greeting(date = new Date()) {
 	const h = date.getHours();
-	if (h < 5) return t('Good night');
-	if (h < 12) return t('Good morning');
-	if (h < 18) return t('Good afternoon');
-	return t('Good evening');
+	if (h < 5) return t('good night');
+	if (h < 12) return t('good morning');
+	if (h < 18) return t('good afternoon');
+	return t('good evening');
 }

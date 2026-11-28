@@ -16,7 +16,7 @@
 	}
 </script>
 
-<div class="days" role="group" aria-label={t('Repeat on')}>
+<div class="days" role="group" aria-label={t('repeat on')}>
 	{#each WEEK_ORDER as d}
 		<button type="button" aria-pressed={days.includes(d)} aria-label={weekdaysShort()[d]} data-tip={weekdaysShort()[d]} onclick={(e) => toggle(d, e.currentTarget)}>
 			{weekdaysMin()[d]}

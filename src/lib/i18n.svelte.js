@@ -5,8 +5,8 @@ import { COURSE_RU } from './learn/course-ru.js';
 
 /** @typedef {'en' | 'ru'} Lang */
 export const LANGS = /** @type {const} */ ([
-	{ v: 'en', l: 'English' },
-	{ v: 'ru', l: 'Русский' }
+	{ v: 'en', l: 'english' },
+	{ v: 'ru', l: 'русский' }
 ]);
 
 export const i18n = $state({ lang: /** @type {Lang} */ ('en') });

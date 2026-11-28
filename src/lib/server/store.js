@@ -25,14 +25,14 @@ export const isGuest = (id) => id === GUEST;
 /** Checks a new name. Returns an error message, or null when it's fine. */
 export async function nameProblem(name, self = null) {
 	const n = normalizeName(name);
-	if (!n) return 'Name can’t be empty';
-	if (!/^[a-z0-9]+$/.test(n)) return 'Only English letters and numbers';
-	if (n.length > 40) return 'Keep it under 40 characters';
+	if (!n) return 'name can’t be empty';
+	if (!/^[a-z0-9]+$/.test(n)) return 'only english letters and numbers';
+	if (n.length > 40) return 'keep it under 40 characters';
 	const owner = await findAccount(n);
-	if (owner && owner !== self) return 'That name is taken';
+	if (owner && owner !== self) return 'that name is taken';
 	return null;
 }
-export const passwordProblem = (pw) => (typeof pw !== 'string' || pw.length < 4 ? 'Use at least 4 characters' : null);
+export const passwordProblem = (pw) => (typeof pw !== 'string' || pw.length < 4 ? 'use at least 4 characters' : null);
 
 export async function findAccount(name) {
 	const n = normalizeName(name);
@@ -65,7 +65,7 @@ export async function setPassword(id, pw) {
 
 /** Renames an account; the new name is also what it signs in with. Returns an error, or null. */
 export async function renameAccount(id, name) {
-	if (isGuest(id)) return 'The guest name can’t be changed';
+	if (isGuest(id)) return 'the guest name can’t be changed';
 	const n = normalizeName(name);
 	if (n === (await accountName(id))) return null;
 	const err = await nameProblem(n, id);

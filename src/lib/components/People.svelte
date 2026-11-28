@@ -10,14 +10,13 @@
 	/** One line about someone: when they were here, how their day is, and their Serbian. */
 	export function about(p) {
 		const parts = [];
-		if (p.active) parts.push(t('Here now'));
-		else if (p.seen) parts.push(t('Seen {ago}', { ago: ago(p.seen) }));
-		parts.push(p.mood ? t('Feeling {mood} today', { mood: moodLabel(p.mood).toLowerCase() }) : t('No mood yet today'));
-		if (p.streak >= 2) parts.push(t('{n} {days} of Serbian in a row', { n: p.streak, days: plural(p.streak, 'day', 'days') }));
-		else if (p.learnedToday) parts.push(t('Learned Serbian today'));
-		else if (p.lesson && p.lessons) parts.push(t('Learning: {lesson}', { lesson: t(LESSON[p.lesson]?.title ?? '') }));
-		// One sentence: only its first part starts with a capital.
-		return parts.map((s, i) => (i ? s[0].toLowerCase() + s.slice(1) : s)).join(', ');
+		if (p.active) parts.push(t('here now'));
+		else if (p.seen) parts.push(t('seen {ago}', { ago: ago(p.seen) }));
+		parts.push(p.mood ? t('feeling {mood} today', { mood: moodLabel(p.mood) }) : t('no mood yet today'));
+		if (p.streak >= 2) parts.push(t('{n} {days} of serbian in a row', { n: p.streak, days: plural(p.streak, 'day', 'days') }));
+		else if (p.learnedToday) parts.push(t('learned serbian today'));
+		else if (p.lesson && p.lessons) parts.push(t('learning: {lesson}', { lesson: t(LESSON[p.lesson]?.title ?? '') }));
+		return parts.join(', ');
 	}
 </script>
 
@@ -30,10 +29,10 @@
 </script>
 
 {#if hub.people.length}
-	<ul class="people" aria-label={t('Also here')}>
+	<ul class="people" aria-label={t('also here')}>
 		{#each hub.people as p (p.name)}
 			<li class="person" class:active={p.active} data-accent={tone(p)} data-tip={about(p)}>
-				<span class="dot"></span><span class="name keep">{p.name}</span>
+				<span class="dot"></span><span class="name">{p.name}</span>
 			</li>
 		{/each}
 	</ul>

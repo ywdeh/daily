@@ -47,7 +47,7 @@
 	<!-- Both labels share one cell, so the pill keeps the wider one's size. -->
 	<span class="labels">
 		<span class:off={holding} aria-hidden={holding}>{label}</span>
-		<span class:off={!holding} aria-hidden={!holding}>{t('Keep holding')}</span>
+		<span class:off={!holding} aria-hidden={!holding}>{t('keep holding')}</span>
 	</span>
 </button>
 

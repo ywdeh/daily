@@ -63,7 +63,7 @@
 		hub.loadLocal();
 		tick().then(() => (shown = true));
 		if (page.url.searchParams.has('welcome')) {
-			toast(t('Your hub is ready, make it your own'));
+			toast(t('your hub is ready, make it your own'));
 			history.replaceState(history.state, '', '/');
 		}
 		return connect(hub, data.account.id);
@@ -72,10 +72,10 @@
 	// ---- Tabs ----
 	// Number keys follow the tabs from left to right; the one after the last opens notes.
 	const NAV = [
-		{ href: '/', label: 'Today' },
-		{ href: '/learn', label: 'Learn', key: 'l' },
-		{ href: '/routines', label: 'Routines' },
-		{ href: '/settings', label: 'Settings', key: ',' }
+		{ href: '/', label: 'today' },
+		{ href: '/learn', label: 'learn', key: 'l' },
+		{ href: '/routines', label: 'routines' },
+		{ href: '/settings', label: 'settings', key: ',' }
 	];
 	const NOTES_KEY = String(NAV.length + 1);
 	const tabIndex = (path) => NAV.findIndex((n) => (n.href === '/' ? path === '/' : path.startsWith(n.href)));
@@ -130,7 +130,7 @@
 	<header class="top">
 		<div class="start"><People /></div>
 		<!-- The one floating thing on the page: a small pill, not a full-width bar. -->
-		<nav class="pill has-glide" aria-label={t('Main')} use:glide={'[aria-current="page"]'}>
+		<nav class="pill has-glide" aria-label={t('main')} use:glide={'[aria-current="page"]'}>
 			{#each NAV as item}
 				<!-- Buttons, not links: nothing to drag off by a quick click, no address shown on
 				     hover. The next page is still fetched as you point at it. -->
@@ -149,11 +149,11 @@
 		<div class="end">
 			<!-- Silent while saving works; speaks up only when it doesn't. -->
 			<span class="save-state" role="status">
-				{#if hub.status === 'error'}<span class="dot"></span>{t('Not saved, retrying')}{/if}
+				{#if hub.status === 'error'}<span class="dot"></span>{t('not saved, retrying')}{/if}
 			</span>
 			<!-- Same pill as the main one: notes open beside the page instead of replacing it. -->
 			<div class="pill has-glide" use:glide={'[aria-pressed="true"]'}>
-				<button class="nav-item" aria-pressed={panel.open} onclick={() => panel.toggle()}>{t('Notes')}</button>
+				<button class="nav-item" aria-pressed={panel.open} onclick={() => panel.toggle()}>{t('notes')}</button>
 			</div>
 		</div>
 	</header>
@@ -172,13 +172,13 @@
 		class="grip"
 		role="separator"
 		aria-orientation="vertical"
-		aria-label={t('Resize notes')}
+		aria-label={t('resize notes')}
 		aria-valuenow={panel.width}
 		tabindex="0"
 		onpointerdown={panel.startDrag}
 		onkeydown={panel.key}
 		ondblclick={() => panel.reset()}
-		data-tip={t('Drag to resize, double-click to reset')}
+		data-tip={t('drag to resize, double-click to reset')}
 	></div>
 	<NotesPanel onclose={() => panel.toggle(false)} />
 </div>
@@ -190,8 +190,8 @@
 	<!-- This tab can't save any more: say why and offer the way back. -->
 	<div class="halt" role="alertdialog" aria-modal="true" aria-labelledby="halt-title">
 		<div class="halt-card">
-			<p id="halt-title">{hub.status === 'paused' ? t('Open in another tab') : t('Changed elsewhere')}</p>
-			<button class="btn btn-primary" onclick={() => location.reload()}>{hub.status === 'paused' ? t('Use here') : t('Reload')}</button>
+			<p id="halt-title">{hub.status === 'paused' ? t('open in another tab') : t('changed elsewhere')}</p>
+			<button class="btn btn-primary" onclick={() => location.reload()}>{hub.status === 'paused' ? t('use here') : t('reload')}</button>
 		</div>
 	</div>
 {/if}

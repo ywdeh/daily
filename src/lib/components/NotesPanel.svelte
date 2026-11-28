@@ -27,7 +27,7 @@
 		const q = query.trim().toLowerCase();
 		return !q || ABOUT.title.includes(q) || ABOUT.body.includes(q);
 	});
-	const updated = $derived(new Date(ABOUT.updated + 'T12:00').toLocaleDateString(locale(), { month: 'long', day: 'numeric' }));
+	const updated = $derived(new Date(ABOUT.updated + 'T12:00').toLocaleDateString(locale(), { month: 'long', day: 'numeric' }).toLowerCase());
 	const list = $derived(
 		[...hub.data.notes]
 			.filter((n) => {
@@ -63,20 +63,20 @@
 	}
 	function remove(n = note) {
 		if (!n) return;
-		const label = n.title || t('Untitled');
+		const label = n.title || t('untitled');
 		const undo = hub.removeNote(n.id);
 		if (openId === n.id) {
 			dir = -1;
 			openId = null;
 		}
-		toast(t('Deleted “{title}”', { title: label }), { action: { label: t('Undo'), run: undo } });
+		toast(t('deleted “{title}”', { title: label }), { action: { label: t('undo'), run: undo } });
 	}
 	// Right-click on a note in the list: the same things the open note offers.
 	const noteMenu = (n) => [
-		{ label: t('Open'), icon: 'right', run: () => open(n.id) },
-		{ label: n.pinned ? t('Unpin') : t('Pin'), icon: 'pin', run: () => hub.updateNote(n.id, { pinned: !n.pinned }) },
+		{ label: t('open'), icon: 'right', run: () => open(n.id) },
+		{ label: n.pinned ? t('unpin') : t('pin'), icon: 'pin', run: () => hub.updateNote(n.id, { pinned: !n.pinned }) },
 		'sep',
-		{ label: t('Delete'), icon: 'trash', danger: true, run: () => remove(n) }
+		{ label: t('delete'), icon: 'trash', danger: true, run: () => remove(n) }
 	];
 	function grab(node) {
 		if (focusNew) {
@@ -93,18 +93,18 @@
 		node.addEventListener('input', fit);
 		return { update: fit, destroy: () => node.removeEventListener('input', fit) };
 	}
-	const preview = (n) => n.body.replace(/\s+/g, ' ').trim().slice(0, 60) || t('No content');
+	const preview = (n) => n.body.replace(/\s+/g, ' ').trim().slice(0, 60) || t('no content');
 	const slideIn = () => ({ x: dir * 48, duration: DUR.base, easing: ease, opacity: 0 });
 </script>
 
-<aside class="panel" aria-label={t('Notes')}>
+<aside class="panel" aria-label={t('notes')}>
 	<div class="head">
 		{#if note || reading}
-			<button class="icon-btn" onclick={back} aria-label={t('All notes')} data-tip={t('All notes')}><Icon name="left" /></button>
+			<button class="icon-btn" onclick={back} aria-label={t('all notes')} data-tip={t('all notes')}><Icon name="left" /></button>
 		{/if}
-		<h2>{t('Notes')}</h2>
-		<button class="icon-btn" onclick={create} aria-label={t('New note')} data-tip={t('New note')}><Icon name="plus" /></button>
-		<button class="icon-btn" onclick={onclose} aria-label={t('Close notes')} data-tip={t('Close notes')} data-key="5"><Icon name="x" /></button>
+		<h2>{t('notes')}</h2>
+		<button class="icon-btn" onclick={create} aria-label={t('new note')} data-tip={t('new note')}><Icon name="plus" /></button>
+		<button class="icon-btn" onclick={onclose} aria-label={t('close notes')} data-tip={t('close notes')} data-key="5"><Icon name="x" /></button>
 	</div>
 
 	<div class="views">
@@ -122,7 +122,7 @@
 							<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other"
 								use:grab
 								class="title"
-								placeholder={t('Untitled')}
+								placeholder={t('untitled')}
 								value={note.title}
 								oninput={(e) => hub.updateNote(note.id, { title: e.currentTarget.value })}
 								onkeydown={(e) => {
@@ -131,37 +131,37 @@
 										e.currentTarget.closest('.note')?.querySelector('textarea')?.focus();
 									}
 								}}
-								aria-label={t('Note title')}
+								aria-label={t('note title')}
 							/>
-							<button class="icon-btn" class:on={note.pinned} onclick={() => hub.updateNote(note.id, { pinned: !note.pinned })} aria-pressed={note.pinned} aria-label={note.pinned ? t('Unpin') : t('Pin')}>
+							<button class="icon-btn" class:on={note.pinned} onclick={() => hub.updateNote(note.id, { pinned: !note.pinned })} aria-pressed={note.pinned} aria-label={note.pinned ? t('unpin') : t('pin')}>
 								<Icon name="pin" />
 							</button>
-							<button class="icon-btn danger" onclick={() => remove()} aria-label={t('Delete note')}><Icon name="trash" /></button>
+							<button class="icon-btn danger" onclick={() => remove()} aria-label={t('delete note')}><Icon name="trash" /></button>
 						</div>
 						<textarea autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other"
 							class="body"
-							placeholder={t('Start writing')}
+							placeholder={t('start writing')}
 							value={note.body}
 							use:autosize
 							oninput={(e) => hub.updateNote(note.id, { body: e.currentTarget.value })}
-							aria-label={t('Note body')}
+							aria-label={t('note body')}
 						></textarea>
 					</div>
 				{:else}
 					<label class="search">
 						<Icon name="search" />
-						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Search')} bind:value={query} aria-label={t('Search notes')} />
+						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('search')} bind:value={query} aria-label={t('search notes')} />
 					</label>
 					<ul>
 						{#each list as n (n.id)}
 							<li use:menu={() => noteMenu(n)} animate:flip={{ duration: DUR.base, easing: ease }}>
 								<button class="item" onclick={() => open(n.id)}>
-									<span class="i-title">{#if n.pinned}<Icon name="pin" />{/if}{n.title || t('Untitled')}</span>
+									<span class="i-title">{#if n.pinned}<Icon name="pin" />{/if}{n.title || t('untitled')}</span>
 									<span class="i-prev">{preview(n)}</span>
 								</button>
 							</li>
 						{:else}
-							{#if !aboutShown}<li class="empty-line">{query ? t('No notes match') : t('No notes yet')}</li>{/if}
+							{#if !aboutShown}<li class="empty-line">{query ? t('no notes match') : t('no notes yet')}</li>{/if}
 						{/each}
 						{#if aboutShown}
 							<li>

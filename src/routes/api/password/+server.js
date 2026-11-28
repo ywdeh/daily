@@ -14,14 +14,14 @@ import {
 } from '#lib/server/store.js';
 
 export async function POST({ request, cookies, locals, getClientAddress }) {
-	if (isGuest(locals.account)) return json({ error: 'The guest has no access code' }, { status: 400 });
+	if (isGuest(locals.account)) return json({ error: 'the guest has no access code' }, { status: 400 });
 	const ip = getClientAddress();
 	const wait = await lockoutMs(ip);
 	if (wait) return json({ error: `Too many attempts, try again in ${Math.ceil(wait / 1000)}s` }, { status: 429 });
 	const { current, next } = await request.json().catch(() => ({}));
 	if (!(await verifyPassword(locals.account, String(current ?? '')))) {
 		await recordMiss(ip);
-		return json({ error: 'Current access code is wrong' }, { status: 401 });
+		return json({ error: 'current access code is wrong' }, { status: 401 });
 	}
 	await clearMisses(ip);
 	const err = passwordProblem(next);

@@ -1,11 +1,11 @@
 <script module>
 	export const MOODS = [
-		{ v: 6, l: 'Sick' }, // off the scale: a day that was about getting through
-		{ v: 1, l: 'Rough' },
-		{ v: 2, l: 'Low' },
-		{ v: 3, l: 'Okay' },
-		{ v: 4, l: 'Good' },
-		{ v: 5, l: 'Perfect' }
+		{ v: 6, l: 'sick' }, // off the scale: a day that was about getting through
+		{ v: 1, l: 'rough' },
+		{ v: 2, l: 'low' },
+		{ v: 3, l: 'okay' },
+		{ v: 4, l: 'good' },
+		{ v: 5, l: 'perfect' }
 	];
 	export const moodLabel = (v) => t(MOODS.find((m) => m.v === v)?.l ?? '');
 	import { t } from '#lib/i18n.svelte.js';
@@ -18,7 +18,7 @@
 </script>
 
 <!-- Plain words, no boxes. The chosen one turns accent with a small mark beneath. -->
-<div class="moods" role="radiogroup" aria-label={t('Mood')}>
+<div class="moods" role="radiogroup" aria-label={t('mood')}>
 	{#each MOODS as m}
 		<!-- Each word carries its own colour, red for rough through light blue for perfect. -->
 		<button role="radio" data-accent={MOOD_ACCENT[m.v]} aria-checked={value === m.v} {disabled} onclick={() => onchange(value === m.v ? null : m.v)}>

@@ -31,7 +31,7 @@
 	type="button"
 	role={counted ? undefined : 'checkbox'}
 	aria-checked={counted ? undefined : on}
-	aria-label={counted ? t('{label}: {n} of {goal}. Add one', { label, n: count, goal }) : label}
+	aria-label={counted ? t('{label}: {n} of {goal}. add one', { label, n: count, goal }) : label}
 	class="box"
 	class:round={round || counted}
 	class:checked={on}

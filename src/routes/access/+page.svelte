@@ -27,21 +27,21 @@
 	};
 </script>
 
-<svelte:head><title>{t('Sign in').toLowerCase()}</title></svelte:head>
+<svelte:head><title>{t('sign in')}</title></svelte:head>
 
 <main>
 	{#key shakeKey}
 		<form method="POST" action="?/login" use:enhance={submit} class="box" class:shake={shakeKey > 0}>
-			<h1 class="headline">{t('Welcome back')}</h1>
+			<h1 class="headline">{t('welcome back')}</h1>
 
 			<div class="field">
-				<label class="label" for="name">{t('Name')}</label>
+				<label class="label" for="name">{t('name')}</label>
 				<!-- svelte-ignore a11y_autofocus -->
 				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="name" class="input" name="who" autocapitalize="none" spellcheck="false" value={form?.name ?? ''} required autofocus />
 			</div>
 
 			<div class="field">
-				<label class="label" for="pw">{t('Access code')}</label>
+				<label class="label" for="pw">{t('access code')}</label>
 				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="pw" class="input" name="code" autocapitalize="none" spellcheck="false" />
 			</div>
 
@@ -51,9 +51,9 @@
 
 			<button class="btn btn-primary btn-block" disabled={busy}>
 				{#if busy}<span class="spinner" aria-hidden="true"></span>{/if}
-				{t('Sign in')}
+				{t('sign in')}
 			</button>
-			<button class="btn btn-ghost btn-block" formaction="?/guest" formnovalidate disabled={busy}>{t('Continue as guest')}</button>
+			<button class="btn btn-ghost btn-block" formaction="?/guest" formnovalidate disabled={busy}>{t('continue as guest')}</button>
 		</form>
 	{/key}
 </main>

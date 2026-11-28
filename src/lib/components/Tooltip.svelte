@@ -116,7 +116,6 @@
 		white-space: nowrap;
 		box-shadow: var(--shadow-pop);
 		pointer-events: none;
-		text-transform: lowercase;
 		animation: tip-in var(--dur-fast) var(--ease-out) both;
 		transform-origin: 50% 100%;
 	}

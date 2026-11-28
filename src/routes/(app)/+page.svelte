@@ -43,7 +43,7 @@
 			day: 'numeric',
 			month: 'long',
 			year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
-		})
+		}).toLowerCase()
 	);
 	// Two weeks: this one and the next, so you can plan ahead. If you browse further
 	// away, the strip moves to start at the week you're viewing.
@@ -78,19 +78,19 @@
 	// The useful number for each section, said as one plain sentence.
 	const routineLine = $derived(
 		!progress.total
-			? t('Nothing repeats on this day yet')
+			? t('nothing repeats on this day yet')
 			: progress.done === progress.total
-				? t('All {n} done {that}', { n: progress.total, that })
+				? t('all {n} done {that}', { n: progress.total, that })
 				: progress.done === 0
 					? t('{n} to do {that}', { n: progress.total, that })
 					: t('{done} of {n} done {that}', { done: progress.done, n: progress.total, that })
 	);
 	const taskLine = $derived(
 		!tasks.length
-			? t('Nothing yet. Unfinished tasks move to the next day')
+			? t('nothing yet. unfinished tasks move to the next day')
 			: openTasks === 0
-				? t('All done')
-				: t('{n} open. Unfinished ones move to the next day', { n: openTasks })
+				? t('all done')
+				: t('{n} open. unfinished ones move to the next day', { n: openTasks })
 	);
 
 	const entry = $derived(hub.entry(day));
@@ -106,9 +106,9 @@
 	const kicker = $derived.by(() => {
 		if (isToday) return `${greeting()}${name ? `, ${name}` : ''}`;
 		const n = diffDays(day, hub.today);
-		if (n === -1) return t('Yesterday');
-		if (n === 1) return t('Tomorrow');
-		return n < 0 ? t('{n} {days} ago', { n: -n, days: plural(-n, 'day', 'days') }) : t('In {n} {days}', { n, days: plural(n, 'day', 'days') });
+		if (n === -1) return t('yesterday');
+		if (n === 1) return t('tomorrow');
+		return n < 0 ? t('{n} {days} ago', { n: -n, days: plural(-n, 'day', 'days') }) : t('in {n} {days}', { n, days: plural(n, 'day', 'days') });
 	});
 
 	function go(n) {
@@ -139,7 +139,7 @@
 		const before = progress.done === progress.total;
 		tickOff(fn, sound);
 		const p = hub.progress(day);
-		if (!before && p.total > 0 && p.done === p.total) toast(isToday ? t('Every routine done for today') : t('Every routine done for that day'));
+		if (!before && p.total > 0 && p.done === p.total) toast(isToday ? t('every routine done for today') : t('every routine done for that day'));
 	}
 	const tickSound = (done) => (done ? sfx.tick() : sfx.untick());
 	const toggleRoutine = (id) => changeRoutine(() => hub.toggleRoutine(id, day), tickSound);
@@ -155,7 +155,7 @@
 		const { title, goal } = parseGoal(newRoutine);
 		hub.addRoutine(title, undefined, day, goal);
 		newRoutine = '';
-		toast(goal > 1 ? t('Added, {n} times a day. Change it in Routines', { n: goal }) : t('Routine added for every day. Change the days in Routines'), { duration: 3200 });
+		toast(goal > 1 ? t('added, {n} times a day. change it in routines', { n: goal }) : t('routine added for every day. change the days in routines'), { duration: 3200 });
 	}
 
 	function addTask(e) {
@@ -167,24 +167,24 @@
 
 	function removeTask(task) {
 		const undo = hub.removeTask(task.id);
-		toast(t('Deleted “{title}”', { title: task.title }), { action: { label: t('Undo'), run: undo } });
+		toast(t('deleted “{title}”', { title: task.title }), { action: { label: t('undo'), run: undo } });
 	}
 
-	const sealedMenu = () => [{ label: t('Unlock this day'), icon: 'unlock', run: () => unseal(day) }];
+	const sealedMenu = () => [{ label: t('unlock this day'), icon: 'unlock', run: () => unseal(day) }];
 
 	function taskMenu(task, done) {
 		if (sealed) return sealedMenu();
 		const tomorrow = addDays(day, 1);
 		return [
-			{ label: done ? t('Mark as not done') : t('Mark as done'), icon: 'check', run: () => toggleTask(task.id) },
-			{ label: t('Rename'), icon: 'edit', run: () => startEdit(task) },
-			!done && { label: isToday ? t('Move to tomorrow') : t('Move to the next day'), icon: 'right', run: () => {
+			{ label: done ? t('mark as not done') : t('mark as done'), icon: 'check', run: () => toggleTask(task.id) },
+			{ label: t('rename'), icon: 'edit', run: () => startEdit(task) },
+			!done && { label: isToday ? t('move to tomorrow') : t('move to the next day'), icon: 'right', run: () => {
 				hub.updateTask(task.id, { date: tomorrow });
-				toast(isToday ? t('Moved to tomorrow') : t('Moved to the next day'));
+				toast(isToday ? t('moved to tomorrow') : t('moved to the next day'));
 			} },
-			!done && task.date !== day && day <= hub.today && { label: t('Move to this day'), icon: 'calendar', run: () => hub.updateTask(task.id, { date: day }) },
+			!done && task.date !== day && day <= hub.today && { label: t('move to this day'), icon: 'calendar', run: () => hub.updateTask(task.id, { date: day }) },
 			'sep',
-			{ label: t('Delete'), icon: 'trash', danger: true, run: () => removeTask(task) }
+			{ label: t('delete'), icon: 'trash', danger: true, run: () => removeTask(task) }
 		];
 	}
 
@@ -195,20 +195,20 @@
 		return [
 			...(counted
 				? [
-						{ label: t('Add one'), icon: 'plus', disabled: isFuture, run: () => addOne(r.id) },
-						{ label: t('One less'), icon: 'minus', disabled: isFuture || n === 0, run: () => removeOne(r.id) },
-						{ label: t('Reset to zero'), disabled: isFuture || n === 0, run: () => resetCount(r.id) }
+						{ label: t('add one'), icon: 'plus', disabled: isFuture, run: () => addOne(r.id) },
+						{ label: t('one less'), icon: 'minus', disabled: isFuture || n === 0, run: () => removeOne(r.id) },
+						{ label: t('reset to zero'), disabled: isFuture || n === 0, run: () => resetCount(r.id) }
 					]
-				: [{ label: done ? t('Mark as not done') : t('Mark as done'), icon: 'check', disabled: isFuture, run: () => toggleRoutine(r.id) }]),
-			{ label: t('Edit in Routines'), icon: 'routines', run: () => goto('/routines') },
+				: [{ label: done ? t('mark as not done') : t('mark as done'), icon: 'check', disabled: isFuture, run: () => toggleRoutine(r.id) }]),
+			{ label: t('edit in routines'), icon: 'routines', run: () => goto('/routines') },
 			// Placeholders can't be removed: they're only there until you add your own.
 			...(hub.placeholders
 				? []
 				: [
 						'sep',
-						{ label: t('Delete routine'), icon: 'trash', danger: true, run: () => {
+						{ label: t('delete routine'), icon: 'trash', danger: true, run: () => {
 							const undo = hub.removeRoutine(r.id);
-							toast(t('Deleted “{title}”', { title: r.title }), { action: { label: t('Undo'), run: undo } });
+							toast(t('deleted “{title}”', { title: r.title }), { action: { label: t('undo'), run: undo } });
 						} }
 					])
 		];
@@ -237,7 +237,7 @@
 	}
 </script>
 
-<svelte:head><title>{t('Today').toLowerCase()}</title></svelte:head>
+<svelte:head><title>{t('today')}</title></svelte:head>
 <svelte:window onkeydown={onKeydown} />
 
 <header class="hero">
@@ -249,7 +249,7 @@
 		<!-- Two weeks. Days with a mood carry its colour; a dot on a future day means tasks are planned. -->
 		<div class="strip-wrap">
 		{#key shown}
-		<div class="cal strip has-glide" use:glide={'[aria-selected="true"]'} role="tablist" aria-label={t('Two weeks')} in:fly={{ x: dir * 160, duration: DUR.slow, easing: ease, opacity: 0 }} out:fly={{ x: dir * -160, duration: DUR.slow, easing: ease, opacity: 0 }}>
+		<div class="cal strip has-glide" use:glide={'[aria-selected="true"]'} role="tablist" aria-label={t('two weeks')} in:fly={{ x: dir * 160, duration: DUR.slow, easing: ease, opacity: 0 }} out:fly={{ x: dir * -160, duration: DUR.slow, easing: ease, opacity: 0 }}>
 			{#each span as k (k)}<span class="wd" aria-hidden="true">{weekdaysMin()[fromKey(k).getDay()]}</span>{/each}
 			{#each span as k (k)}
 				{@const e = hub.data.journal[k]}
@@ -273,9 +273,9 @@
 
 		<!-- Fixed slots: controls hide in place instead of appearing, so the row never shifts. -->
 		<div class="controls">
-			<button class="icon-btn" onclick={() => go(-1)} aria-label={t('Previous day')} data-tip={t('Previous day')} data-key="["><Icon name="left" /></button>
-			<button class="icon-btn" onclick={() => go(1)} aria-label={t('Next day')} data-tip={t('Next day')} data-key="]"><Icon name="right" /></button>
-			<button class="btn btn-soft btn-sm today-btn" class:gone={isToday} onclick={() => (day = hub.today)} tabindex={isToday ? -1 : 0}>{t('Today')}</button>
+			<button class="icon-btn" onclick={() => go(-1)} aria-label={t('previous day')} data-tip={t('previous day')} data-key="["><Icon name="left" /></button>
+			<button class="icon-btn" onclick={() => go(1)} aria-label={t('next day')} data-tip={t('next day')} data-key="]"><Icon name="right" /></button>
+			<button class="btn btn-soft btn-sm today-btn" class:gone={isToday} onclick={() => (day = hub.today)} tabindex={isToday ? -1 : 0}>{t('today')}</button>
 			<button
 				class="icon-btn lock"
 				class:gone={!isPast}
@@ -283,8 +283,8 @@
 				tabindex={isPast ? 0 : -1}
 				onclick={() => (sealed ? unseal(day) : reseal())}
 				aria-pressed={!sealed}
-				aria-label={sealed ? t('Unlock this day') : t('Seal this day again')}
-				data-tip={sealed ? t('Sealed, unlock to make changes') : t('Seal this day again')}
+				aria-label={sealed ? t('unlock this day') : t('seal this day again')}
+				data-tip={sealed ? t('sealed, unlock to make changes') : t('seal this day again')}
 			>
 				<Icon name={sealed ? 'lock' : 'unlock'} />
 			</button>
@@ -292,7 +292,7 @@
 	</div>
 
 	<div class="mood-row">
-		<span class="mood-label">{t('How’s the day?')}</span>
+		<span class="mood-label">{t('how’s the day?')}</span>
 		<MoodPicker value={entry?.mood ?? null} disabled={sealed} onchange={(v) => hub.setEntry(day, { mood: v })} />
 	</div>
 </header>
@@ -301,14 +301,14 @@
 	<!-- Routine -->
 	<section class="section">
 			<div class="section-head">
-				<h2 class="section-title">{t('Routine')}</h2>
+				<h2 class="section-title">{t('routine')}</h2>
 				<p class="section-sub tabular">{routineLine}</p>
 			</div>
 
 			{#if !sealed}<form class="add" onsubmit={addRoutine}>
 				<Icon name="plus" />
-				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like “Stretch” or “Water x8”')} bind:value={newRoutine} aria-label={t('New daily routine')} />
-				{#if newRoutine.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('Add')}</button>{/if}
+				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('add a routine, like “stretch” or “water x8”')} bind:value={newRoutine} aria-label={t('new daily routine')} />
+				{#if newRoutine.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('add')}</button>{/if}
 			</form>{/if}
 
 			<ul>
@@ -338,7 +338,7 @@
 							{/if}
 						</button>
 						{#if goal > 1 && !isFuture && !sealed && n > 0}
-							<button class="icon-btn on-hover" onclick={() => removeOne(r.id)} aria-label={t('One less')} data-tip={t('One less')} data-key="shift click"><Icon name="minus" /></button>
+							<button class="icon-btn on-hover" onclick={() => removeOne(r.id)} aria-label={t('one less')} data-tip={t('one less')} data-key="shift click"><Icon name="minus" /></button>
 						{/if}
 						{#if streak >= 2}
 							<span class="streak tabular" data-tip={t('{n} {days} in a row', { n: streak, days: plural(streak, 'day', 'days') })}><Icon name="flame" />{streak}</span>
@@ -352,14 +352,14 @@
 	<!-- Tasks -->
 	<section class="section">
 			<div class="section-head">
-				<h2 class="section-title">{t('Tasks')}</h2>
+				<h2 class="section-title">{t('tasks')}</h2>
 				<p class="section-sub tabular">{taskLine}</p>
 			</div>
 
 			{#if !sealed}<form class="add" onsubmit={addTask}>
 				<Icon name="plus" />
-				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="quick-add" class="inline-input" placeholder={t('Add a task')} bind:value={newTask} aria-label={t('New task')} />
-				{#if newTask.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('Add')}</button>{/if}
+				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="quick-add" class="inline-input" placeholder={t('add a task')} bind:value={newTask} aria-label={t('new task')} />
+				{#if newTask.trim()}<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('add')}</button>{/if}
 			</form>{/if}
 
 			<ul>
@@ -377,14 +377,14 @@
 									if (e.key === 'Enter') commitEdit();
 									if (e.key === 'Escape') editingId = null;
 								}}
-								aria-label={t('Edit task')}
+								aria-label={t('edit task')}
 							/>
 						{:else}
 							<button class="row-title" disabled={sealed} ondblclick={() => startEdit(task)} onclick={() => toggleTask(task.id)}>{task.title}</button>
 						{/if}
 						{#if carried > 0 && !done}
 							<span class="chip">
-								{carried === 1 ? t('From yesterday') : t('{n} {days} old', { n: carried, days: plural(carried, 'day old', 'days old') })}
+								{carried === 1 ? t('from yesterday') : t('{n} {days} old', { n: carried, days: plural(carried, 'day old', 'days old') })}
 							</span>
 						{/if}
 					</li>

@@ -42,7 +42,7 @@ export const actions = {
 		}
 		if (!(await verifyPassword(id, String(form.get('code') ?? '')))) {
 			await recordMiss(ip);
-			return fail(401, { error: 'Name or access code doesn’t match', name });
+			return fail(401, { error: 'name or access code doesn’t match', name });
 		}
 		await clearMisses(ip);
 		await startSession(cookies, id);

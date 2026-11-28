@@ -22,21 +22,21 @@
 	// The header's one line: the numbers worth knowing, said plainly.
 	const kicker = $derived.by(() => {
 		const list = hub.routines;
-		if (!list.length) return t('The things you do on repeat');
+		if (!list.length) return '';
 		const best = Math.max(0, ...list.map((r) => hub.streak(r)));
 		const rates = list.map((r) => hub.completionRate(r)).filter((x) => x !== null);
 		const avg = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100) : null;
 		const parts = [];
-		if (best >= 2) parts.push(t('Best streak {n} {days}', { n: best, days: plural(best, 'day', 'days') }));
+		if (best >= 2) parts.push(t('best streak {n} {days}', { n: best, days: plural(best, 'day', 'days') }));
 		if (avg !== null) parts.push(t('{n}% kept over 30 days', { n: avg }));
-		return parts.length ? parts.join(', ') : t('They reset every morning');
+		return parts.join(', ');
 	});
 
 	function describe(d) {
-		if (d.length === 7) return t('Every day');
+		if (d.length === 7) return t('every day');
 		const key = [...d].sort().join();
-		if (key === '1,2,3,4,5') return t('Weekdays');
-		if (key === '0,6') return t('Weekends');
+		if (key === '1,2,3,4,5') return t('weekdays');
+		if (key === '0,6') return t('weekends');
 		return WEEK_ORDER.filter((x) => d.includes(x)).map((x) => weekdaysShort()[x]).join(', ');
 	}
 
@@ -57,22 +57,22 @@
 
 	function remove(r) {
 		const undo = hub.removeRoutine(r.id);
-		toast(t('Deleted “{title}”', { title: r.title }), { action: { label: t('Undo'), run: undo } });
+		toast(t('deleted “{title}”', { title: r.title }), { action: { label: t('undo'), run: undo } });
 	}
 
 	function itemMenu(r, i, node) {
 		const last = hub.routines.length - 1;
 		const edit = [
-			{ label: t('Rename'), icon: 'edit', run: () => node.querySelector('.name')?.focus() },
-			{ label: openId === r.id ? t('Hide days') : t('Change days'), icon: 'calendar', run: () => (openId = openId === r.id ? null : r.id) }
+			{ label: t('rename'), icon: 'edit', run: () => node.querySelector('.name')?.focus() },
+			{ label: openId === r.id ? t('hide days') : t('change days'), icon: 'calendar', run: () => (openId = openId === r.id ? null : r.id) }
 		];
 		if (hub.placeholders) return edit;
 		return [
 			...edit,
-			{ label: t('Move up'), disabled: i === 0, run: () => move(i, -1) },
-			{ label: t('Move down'), disabled: i === last, run: () => move(i, 1) },
+			{ label: t('move up'), disabled: i === 0, run: () => move(i, -1) },
+			{ label: t('move down'), disabled: i === last, run: () => move(i, 1) },
 			'sep',
-			{ label: t('Delete'), icon: 'trash', danger: true, run: () => remove(r) }
+			{ label: t('delete'), icon: 'trash', danger: true, run: () => remove(r) }
 		];
 	}
 
@@ -88,19 +88,19 @@
 		`${formatShort(h.key)}: ${h.s === 'done' ? t('done') : h.s === 'missed' ? t('missed') : h.s === 'pending' ? t('today') : t('not scheduled')}`;
 </script>
 
-<svelte:head><title>{t('Routines').toLowerCase()}</title></svelte:head>
+<svelte:head><title>{t('routines')}</title></svelte:head>
 
 <header class="hero">
-	<p class="kicker tabular">{kicker}</p>
-	<h1 class="headline">{t('Routines')}</h1>
+	{#if kicker}<p class="kicker tabular">{kicker}</p>{/if}
+	<h1 class="headline">{t('routines')}</h1>
 </header>
 
 <form class="add" onsubmit={add}>
 	<Icon name="plus" />
-	<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('Add a routine, like “Stretch” or “Water x8”')} bind:value={title} aria-label={t('New daily routine')} />
+	<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="inline-input" placeholder={t('add a routine, like “stretch” or “water x8”')} bind:value={title} aria-label={t('new daily routine')} />
 	{#if title.trim()}
 		<div class="new-days" transition:slide={{ axis: 'x', duration: DUR.base, easing: ease }}><DayPicker {days} onchange={(d) => (days = d)} /></div>
-		<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('Add')}</button>
+		<button class="btn btn-primary btn-sm" transition:slide={{ axis: 'x', duration: DUR.fast, easing: ease }}>{t('add')}</button>
 	{/if}
 </form>
 
@@ -136,7 +136,7 @@
 					if (e.key === 'ArrowUp') (e.preventDefault(), move(i, -1));
 					if (e.key === 'ArrowDown') (e.preventDefault(), move(i, 1));
 				}}
-				aria-label={t('Reorder (drag, or use arrow keys)')}
+				aria-label={t('reorder (drag, or use arrow keys)')}
 			>
 				<Icon name="grip" />
 			</button>{/if}
@@ -153,7 +153,7 @@
 						else e.currentTarget.value = hub.placeholders ? '' : r.title;
 					}}
 					onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-					aria-label={t('Routine name')}
+					aria-label={t('routine name')}
 				/>
 				<div class="meta">
 					<button class="days-link" aria-expanded={openId === r.id} onclick={() => (openId = openId === r.id ? null : r.id)}>{describe(r.days)}{timesLabel(r.goal ?? 1)}</button>
@@ -163,9 +163,9 @@
 						</div>
 						<!-- How many times a day: 1 is a plain checkbox, more makes it a counter. -->
 						<div class="stepper" transition:slide={{ axis: 'x', duration: DUR.base, easing: ease }}>
-							<button class="icon-btn" onclick={() => setGoal(r, (r.goal ?? 1) - 1)} disabled={(r.goal ?? 1) <= 1} aria-label={t('Fewer times a day')}><Icon name="minus" /></button>
-							<span class="tabular">{(r.goal ?? 1) === 1 ? t('Once a day') : t('{n} {times} a day', { n: r.goal, times: plural(r.goal, 'time', 'times') })}</span>
-							<button class="icon-btn" onclick={() => setGoal(r, (r.goal ?? 1) + 1)} aria-label={t('More times a day')}><Icon name="plus" /></button>
+							<button class="icon-btn" onclick={() => setGoal(r, (r.goal ?? 1) - 1)} disabled={(r.goal ?? 1) <= 1} aria-label={t('fewer times a day')}><Icon name="minus" /></button>
+							<span class="tabular">{(r.goal ?? 1) === 1 ? t('once a day') : t('{n} {times} a day', { n: r.goal, times: plural(r.goal, 'time', 'times') })}</span>
+							<button class="icon-btn" onclick={() => setGoal(r, (r.goal ?? 1) + 1)} aria-label={t('more times a day')}><Icon name="plus" /></button>
 						</div>
 					{/if}
 				</div>
@@ -173,7 +173,7 @@
 
 			<!-- Placeholders have no history yet, and can't be deleted: they go once you add your own. -->
 			{#if !hub.placeholders}
-				<div class="heat" aria-label={t('Last 4 weeks')} transition:fade={{ duration: DUR.base, easing: ease }}>
+				<div class="heat" aria-label={t('last 4 weeks')} transition:fade={{ duration: DUR.base, easing: ease }}>
 					{#each hub.history(r, 28) as h (h.key)}
 						<span class="cell {h.s}" data-tip={cellTip(h)}></span>
 					{/each}
@@ -183,11 +183,11 @@
 					<Icon name="flame" />{streak}
 				</span>
 
-				<button class="icon-btn danger on-hover" transition:fade={{ duration: DUR.base, easing: ease }} onclick={() => remove(r)} aria-label={t('Delete routine')}><Icon name="trash" /></button>
+				<button class="icon-btn danger on-hover" transition:fade={{ duration: DUR.base, easing: ease }} onclick={() => remove(r)} aria-label={t('delete routine')}><Icon name="trash" /></button>
 			{/if}
 		</li>
 	{:else}
-		<li class="empty-line">{t('No routines yet. Add the first thing you want to do every day')}</li>
+		<li class="empty-line">{t('no routines yet. add the first thing you want to do every day')}</li>
 	{/each}
 </ul>
 
@@ -264,10 +264,6 @@
 	}
 	.name:focus-visible {
 		box-shadow: none;
-	}
-	/* Reads lowercase like everything else; keeps its case while you edit it. */
-	.name:not(:focus) {
-		text-transform: lowercase;
 	}
 	.meta {
 		display: flex;

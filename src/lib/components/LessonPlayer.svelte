@@ -10,8 +10,8 @@
 
 	/** A meaning in the interface language. The Cyrillic unit's Latin readings stay as they are. */
 	const mean = (item, text = item.en) => (item.read ? text : t(text));
-	/** Notes like "Women say: bila sam" keep their Serbian part. */
-	const noteText = (note) => (note?.startsWith('Women say: ') ? t('Women say: {form}', { form: note.slice(11) }) : t(note ?? ''));
+	/** Notes like “women say: bila sam” keep their Serbian part. */
+	const noteText = (note) => (note?.startsWith('women say: ') ? t('women say: {form}', { form: note.slice(11) }) : t(note ?? ''));
 
 	/**
 	 * Runs one session. In a lesson or practice, a miss comes back at the end until
@@ -65,7 +65,7 @@
 		saying = text;
 		const ok = await speak(text);
 		if (saying === text) saying = '';
-		if (!ok && !quiet) toast(t('Can’t play the sound right now'));
+		if (!ok && !quiet) toast(t('can’t play the sound right now'));
 	}
 
 	// Meeting a word is what puts it in your review boxes, and you hear it straight away.
@@ -294,7 +294,7 @@
 	}
 
 	const big = (item) => (item?.read && item.sr.length === 1 ? `${item.sr.toUpperCase()} ${item.sr}` : item?.sr);
-	const verdict = { right: 'Right', close: 'Almost, mind the letters', wrong: 'Not quite' };
+	const verdict = { right: 'right', close: 'almost, mind the letters', wrong: 'not quite' };
 	/** The answer to show: Serbian as is, a meaning translated. */
 	const shown = (answer) => (step.kind === 'pick' ? mean(step.item, answer) : answer);
 </script>
@@ -302,7 +302,7 @@
 <svelte:window onkeydowncapture={onKey} />
 
 {#snippet speaker(/** @type {string} */ text)}
-	<button class="icon-btn speaker" class:playing={saying === text} onclick={() => say(text)} aria-label={t('Hear it')} data-tip={t('Hear it')} data-key="r">
+	<button class="icon-btn speaker" class:playing={saying === text} onclick={() => say(text)} aria-label={t('hear it')} data-tip={t('hear it')} data-key="r">
 		<Icon name="sound" />
 	</button>
 {/snippet}
@@ -314,7 +314,7 @@
 
 <div class="player">
 	<div class="bar">
-		<button class="icon-btn" onclick={onexit} aria-label={t('Leave')} data-tip={t('Leave')} data-key="esc"><Icon name="x" /></button>
+		<button class="icon-btn" onclick={onexit} aria-label={t('leave')} data-tip={t('leave')} data-key="esc"><Icon name="x" /></button>
 		<div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
 			<span class="fill" style:width="{progress * 100}%"></span>
 		</div>
@@ -324,9 +324,9 @@
 			class:on={sound}
 			onclick={toggleSound}
 			aria-pressed={sound}
-			aria-label={t('Sound')}
+			aria-label={t('sound')}
 			data-key="v"
-			data-tip={sound ? t('Sound on: words and effects') : t('Sound off')}
+			data-tip={sound ? t('sound on: words and effects') : t('sound off')}
 		><Icon name={sound ? 'sound' : 'mute'} /></button>
 	</div>
 
@@ -334,51 +334,51 @@
 		<div class="stage done enter">
 			<div class="badge" class:fail={!passed}><Icon name={passed ? 'check' : 'reset'} size={40} /></div>
 			{#if mode === 'test'}
-				<h2 class="headline">{passed ? t('Checkpoint passed') : t('Nearly there')}</h2>
-				<p class="muted">{t('{n} of {total} right', { n: right, total: asked })}, {passed ? t('On to the next part') : t('You need {n}. Have another go whenever you like', { n: Math.ceil(asked * PASS) })}</p>
+				<h2 class="headline">{passed ? t('checkpoint passed') : t('nearly there')}</h2>
+				<p class="muted">{t('{n} of {total} right', { n: right, total: asked })}, {passed ? t('on to the next part') : t('you need {n}. have another go whenever you like', { n: Math.ceil(asked * PASS) })}</p>
 			{:else if mode === 'practice'}
-				<h2 class="headline">{t('Practice done')}</h2>
-				<p class="muted">{t('{n} of {total} right first time. Those words are refreshed', { n: right, total: asked })}</p>
+				<h2 class="headline">{t('practice done')}</h2>
+				<p class="muted">{t('{n} of {total} right first time. those words are refreshed', { n: right, total: asked })}</p>
 			{:else}
-				<h2 class="headline">{t('Lesson done')}</h2>
+				<h2 class="headline">{t('lesson done')}</h2>
 				<p class="muted">{t('{n} of {total} right first time', { n: right, total: asked })}</p>
 			{/if}
 			<div class="end-actions">
 				{#if passed && onnext}
-					<button class="btn btn-primary" use:grabFocus onclick={onnext}>{t('Next lesson')}</button>
-					<button class="btn btn-ghost" onclick={onexit}>{t('Back to the path')}</button>
+					<button class="btn btn-primary" use:grabFocus onclick={onnext}>{t('next lesson')}</button>
+					<button class="btn btn-ghost" onclick={onexit}>{t('back to the path')}</button>
 				{:else}
-					<button class="btn btn-primary" use:grabFocus onclick={onexit}>{t('Back to the path')}</button>
+					<button class="btn btn-primary" use:grabFocus onclick={onexit}>{t('back to the path')}</button>
 				{/if}
 			</div>
 		</div>
 	{:else if showTip}
 		<div class="stage enter">
-			<p class="cue">{t('Before you start')}</p>
+			<p class="cue">{t('before you start')}</p>
 			<p class="tip copy">{t(tip)}</p>
-			<button class="btn btn-primary go" use:grabFocus onclick={() => (showTip = false)}>{t('Start')}</button>
+			<button class="btn btn-primary go" use:grabFocus onclick={() => (showTip = false)}>{t('start')}</button>
 		</div>
 	{:else if step}
 		{#key step.key}
 			<div class="stage enter">
-				{#if step.review}<p class="cue">{t('From earlier')}</p>{:else if step.again}<p class="cue">{t('One more time')}</p>{/if}
+				{#if step.review}<p class="cue">{t('from earlier')}</p>{:else if step.again}<p class="cue">{t('one more time')}</p>{/if}
 
 				{#if step.kind === 'intro' && step.item}
-					<p class="cue">{step.item.read ? t('New letter') : t('New')}</p>
+					<p class="cue">{step.item.read ? t('new letter') : t('new')}</p>
 					<div class="say">
-						<p class="word copy keep">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
+						<p class="word copy">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
 						{@render speaker(step.item.sr)}
 					</div>
 					<p class="meaning copy">{mean(step.item)}</p>
 					{#if step.item.note}<p class="note copy">{noteText(step.item.note)}</p>{/if}
-					<button class="btn btn-primary go" use:grabFocus onclick={next}>{t('Got it')}</button>
+					<button class="btn btn-primary go" use:grabFocus onclick={next}>{t('got it')}</button>
 
 				{:else if (step.kind === 'pick' || step.kind === 'pickSr') && step.item}
-					<p class="ask">{step.kind === 'pick' ? (step.item.read ? t('How do you read this?') : t('What does this mean?')) : t('How do you say this?')}</p>
+					<p class="ask">{step.kind === 'pick' ? (step.item.read ? t('how do you read this?') : t('what does this mean?')) : t('how do you say this?')}</p>
 					{#if step.kind === 'pick'}
 						<div class="say">
 							<!-- A checkpoint gives no hints: its words show their meanings only once it's answered. -->
-							<p class="prompt copy keep">{#if step.item.read}{big(step.item)}{:else if testing}{step.item.sr}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
+							<p class="prompt copy">{#if step.item.read}{big(step.item)}{:else if testing}{step.item.sr}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
 							{@render speaker(step.item.sr)}
 						</div>
 					{:else}
@@ -389,7 +389,6 @@
 							{@const target = step.kind === 'pick' ? step.item.en : step.item.sr}
 							<button
 								class="opt"
-								class:keep={step.kind === 'pickSr'}
 								class:right={feedback && o === target}
 								class:wrong={feedback && o === chosen && o !== target}
 								disabled={!!feedback}
@@ -401,10 +400,10 @@
 					</div>
 
 				{:else if step.kind === 'type' && step.item}
-					<p class="ask">{step.item.read ? t('Write it in Latin letters') : t('Write it in Serbian')}</p>
+					<p class="ask">{step.item.read ? t('write it in latin letters') : t('write it in serbian')}</p>
 					{#if step.item.read}
 						<div class="say">
-							<p class="prompt copy keep">{big(step.item)}</p>
+							<p class="prompt copy">{big(step.item)}</p>
 							{@render speaker(step.item.sr)}
 						</div>
 					{:else}
@@ -414,7 +413,7 @@
 						<input
 							autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other"
 							class="input"
-							placeholder={step.item.read ? t('Latin letters') : t('Type in Serbian')}
+							placeholder={step.item.read ? t('latin letters') : t('type in serbian')}
 							spellcheck="false"
 							autocapitalize="none"
 							bind:value={typed}
@@ -422,43 +421,43 @@
 							bind:this={field}
 							onkeydown={cycleLetter}
 							use:grabFocus
-							aria-label={t('Your answer')}
+							aria-label={t('your answer')}
 						/>
-						<button class="btn btn-primary" disabled={!feedback && !typed.trim()}>{feedback ? t('Continue') : t('Check')}</button>
+						<button class="btn btn-primary" disabled={!feedback && !typed.trim()}>{feedback ? t('continue') : t('check')}</button>
 					</form>
 					{#if !step.item.read}
 						<!-- The letters a usual keyboard lacks, one click away. Clicking keeps the cursor in the field. -->
 						<div class="letters">
 							{#each SPECIAL as ch}
-								<button class="letter keep" type="button" disabled={!!feedback} onmousedown={(e) => e.preventDefault()} onclick={() => insert(ch)} aria-label={t('Insert {letter}', { letter: ch })}>{ch}</button>
+								<button class="letter" type="button" disabled={!!feedback} onmousedown={(e) => e.preventDefault()} onclick={() => insert(ch)} aria-label={t('insert {letter}', { letter: ch })}>{ch}</button>
 							{/each}
-							<span class="hint subtle">{t('Or press c, s, z or d again for the next one. Plain letters count too')}</span>
+							<span class="hint subtle">{t('or press c, s, z or d again for the next one. plain letters count too')}</span>
 						</div>
 					{/if}
 
 				{:else if step.kind === 'tiles' && step.item}
-					<p class="ask">{t('Put it together in Serbian')}</p>
+					<p class="ask">{t('put it together in serbian')}</p>
 					<p class="prompt copy">{mean(step.item)}</p>
 					<div class="built" class:right={feedback?.result === 'right'} class:wrong={feedback?.result === 'wrong'}>
 						{#each built as w, k (k + w)}
-							<button class="tile keep" onclick={() => removeTile(k)} disabled={!!feedback}>{w}</button>
+							<button class="tile" onclick={() => removeTile(k)} disabled={!!feedback}>{w}</button>
 						{:else}
-							<span class="subtle">{t('Tap the words in order')}</span>
+							<span class="subtle">{t('tap the words in order')}</span>
 						{/each}
 					</div>
 					<div class="bank">
 						{#each step.tiles ?? [] as w, i}
-							<button class="tile keep" class:used={usedTiles.includes(i)} disabled={!!feedback || usedTiles.includes(i)} onclick={() => placeTile(i)}>{#if i < 10}<kbd class="kbd">{keyFor(i + 1)}</kbd>{/if}{w}</button>
+							<button class="tile" class:used={usedTiles.includes(i)} disabled={!!feedback || usedTiles.includes(i)} onclick={() => placeTile(i)}>{#if i < 10}<kbd class="kbd">{keyFor(i + 1)}</kbd>{/if}{w}</button>
 						{/each}
 					</div>
-					{#if !feedback}<button class="btn btn-primary go" disabled={!built.length} onclick={submitTiles}>{t('Check')}</button>{/if}
+					{#if !feedback}<button class="btn btn-primary go" disabled={!built.length} onclick={submitTiles}>{t('check')}</button>{/if}
 
 				{:else if step.kind === 'match'}
-					<p class="ask">{t('Match them up')}</p>
+					<p class="ask">{t('match them up')}</p>
 					<div class="match">
 						<div class="col">
 							{#each step.items ?? [] as it, i (it.id)}
-								<button class="opt" class:sel={left === it.id} class:paired={paired.includes(it.id)} disabled={paired.includes(it.id)} onclick={() => tapLeft(it.id)}><kbd class="kbd">{keyFor(i + 1)}</kbd><span class="keep">{big(it)}</span></button>
+								<button class="opt" class:sel={left === it.id} class:paired={paired.includes(it.id)} disabled={paired.includes(it.id)} onclick={() => tapLeft(it.id)}><kbd class="kbd">{keyFor(i + 1)}</kbd><span>{big(it)}</span></button>
 							{/each}
 						</div>
 						<div class="col">
@@ -478,13 +477,13 @@
 				<p class="verdict">{t(verdict[feedback.result])}</p>
 				{#if feedback.result !== 'right' || clean(typed) !== clean(feedback.answer)}
 					{#if step.kind !== 'pick' && step.kind !== 'pickSr' || feedback.result === 'wrong'}
-						<p class="answer copy"><span class:keep={step.kind !== 'pick'}>{#if step.item && step.kind !== 'pick' && !step.item.read}{@render phrase(feedback.answer, step.item.id)}{:else}{shown(feedback.answer)}{/if}</span>{#if step.item && step.kind !== 'pick' && !step.item.read}<span class="gloss">{mean(step.item)}</span>{/if}</p>
+						<p class="answer copy"><span>{#if step.item && step.kind !== 'pick' && !step.item.read}{@render phrase(feedback.answer, step.item.id)}{:else}{shown(feedback.answer)}{/if}</span>{#if step.item && step.kind !== 'pick' && !step.item.read}<span class="gloss">{mean(step.item)}</span>{/if}</p>
 					{/if}
 				{/if}
 			</div>
 			<div class="feedback-actions">
 				{#if step.item && step.kind !== 'pick'}{@render speaker(step.item.sr)}{/if}
-				{#if step.kind !== 'type'}<button class="btn btn-primary" use:grabFocus onclick={next}>{t('Continue')}</button>{/if}
+				{#if step.kind !== 'type'}<button class="btn btn-primary" use:grabFocus onclick={next}>{t('continue')}</button>{/if}
 			</div>
 		</div>
 	{/if}

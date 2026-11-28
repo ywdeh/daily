@@ -35,17 +35,17 @@
 	const guest = $derived(hub.account.guest);
 
 	const THEMES = [
-		{ v: 'system', l: 'Match device' },
-		{ v: 'dark', l: 'Night' },
-		{ v: 'light', l: 'Day' }
+		{ v: 'system', l: 'match device' },
+		{ v: 'dark', l: 'night' },
+		{ v: 'light', l: 'day' }
 	];
 	const ACCENTS = [
-		{ v: 'mood', l: 'Dynamic' }, // follows the time of day
-		{ v: 'sage', l: 'Sage' },
-		{ v: 'lichen', l: 'Lichen' },
-		{ v: 'petal', l: 'Petal' },
-		{ v: 'wheat', l: 'Wheat' },
-		{ v: 'iris', l: 'Iris' }
+		{ v: 'mood', l: 'dynamic' }, // follows the time of day
+		{ v: 'sage', l: 'sage' },
+		{ v: 'lichen', l: 'lichen' },
+		{ v: 'petal', l: 'petal' },
+		{ v: 'wheat', l: 'wheat' },
+		{ v: 'iris', l: 'iris' }
 	];
 
 	// ---- Name: it's also what you sign in with, so it takes a hold to change ----
@@ -69,10 +69,10 @@
 			hub.account.name = body.name;
 			hub.data.settings.name = typed;
 			closeRename();
-			toast(t('You now sign in as {name}', { name: body.name }));
+			toast(t('you now sign in as {name}', { name: body.name }));
 		} else {
 			rename.value = '';
-			rename.error = t(body?.error ?? 'Couldn’t reach the hub, try again');
+			rename.error = t(body?.error ?? 'couldn’t reach the hub, try again');
 		}
 	}
 
@@ -89,10 +89,10 @@
 		}).catch(() => null);
 		pw.busy = false;
 		if (res?.ok) {
-			toast(t('Access code changed to {code}', { code: pw.next }));
+			toast(t('access code changed to {code}', { code: pw.next }));
 			pw.current = pw.next = '';
 		} else {
-			pw.error = t((await res?.json().catch(() => ({})))?.error ?? 'Something went wrong');
+			pw.error = t((await res?.json().catch(() => ({})))?.error ?? 'something went wrong');
 		}
 	}
 
@@ -107,7 +107,7 @@
 	function startClear(width) {
 		if (guest) {
 			hub.clearLocal();
-			toast(t('All guest data cleared'));
+			toast(t('all guest data cleared'));
 		} else clear = { ...clear, open: true, width };
 	}
 	async function confirmClear() {
@@ -119,7 +119,7 @@
 			clear.error = t(err);
 		} else {
 			closeClear();
-			toast(t('All data cleared'));
+			toast(t('all data cleared'));
 		}
 	}
 
@@ -133,30 +133,30 @@
 	}
 </script>
 
-<svelte:head><title>{t('Settings').toLowerCase()}</title></svelte:head>
+<svelte:head><title>{t('settings')}</title></svelte:head>
 
 <header class="hero">
-	<p class="kicker">{guest ? t('Everything stays in this browser only') : t('Changes save on their own')}</p>
-	<h1 class="headline">{t('Settings')}</h1>
+	{#if guest}<p class="kicker">{t('everything stays in this browser only')}</p>{/if}
+	<h1 class="headline">{t('settings')}</h1>
 </header>
 
 <div class="groups">
 	<section class="section">
-		<h2 class="section-title">{t('Profile')}</h2>
+		<h2 class="section-title">{t('profile')}</h2>
 
 		<div class="field">
-			<span class="field-name">{t('Name')}</span>
+			<span class="field-name">{t('name')}</span>
 			<div class="field-value">
-				<span class="value keep">{hub.data.settings.name}</span>
+				<span class="value">{hub.data.settings.name}</span>
 				{#if rename.open}
 					<PillField
 						bind:value={rename.value}
 						bind:error={rename.error}
 						width={rename.width}
-						placeholder={t('New name')}
-						label={t('New name, also used to sign in')}
+						placeholder={t('new name')}
+						label={t('new name, also used to sign in')}
 						icon="check"
-						tip={t('Change name')}
+						tip={t('change name')}
 						busy={rename.busy}
 						maxlength={40}
 						filter={(s) => s.replace(/[^a-zA-Z0-9]/g, '')}
@@ -165,11 +165,11 @@
 					/>
 				{:else}
 					{#if !guest}
-						<HoldButton icon="edit" label={t('Hold to change name')} onhold={(w) => (rename = { ...rename, open: true, width: w })} />
+						<HoldButton icon="edit" label={t('hold to change name')} onhold={(w) => (rename = { ...rename, open: true, width: w })} />
 					{/if}
 					<!-- Who you are and leaving as them, together: your name is shown only here. -->
 					<form method="POST" action="/logout" bind:this={signOutForm} onsubmit={(e) => e.preventDefault()}>
-						<HoldButton icon="logout" label={t('Hold to sign out')} onhold={signOut} />
+						<HoldButton icon="logout" label={t('hold to sign out')} onhold={signOut} />
 					</form>
 				{/if}
 			</div>
@@ -177,12 +177,12 @@
 
 		{#if !guest}
 			<div class="field">
-				<span class="field-name">{t('Access code')}</span>
+				<span class="field-name">{t('access code')}</span>
 				<div>
 					<form class="field-value" onsubmit={changePassword}>
-						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="input code" placeholder={t('Current code')} spellcheck="false" bind:value={pw.current} aria-label={t('Current access code')} />
-						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="input code" placeholder={t('New, 4+ characters')} spellcheck="false" bind:value={pw.next} aria-label={t('New access code')} />
-						<button class="btn btn-soft" disabled={pw.busy || !pw.current || pw.next.length < 4}>{t('Change')}</button>
+						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="input code" placeholder={t('current code')} spellcheck="false" bind:value={pw.current} aria-label={t('current access code')} />
+						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="input code" placeholder={t('new, 4+ characters')} spellcheck="false" bind:value={pw.next} aria-label={t('new access code')} />
+						<button class="btn btn-soft" disabled={pw.busy || !pw.current || pw.next.length < 4}>{t('change')}</button>
 					</form>
 					{#if pw.error}<p class="error" role="alert">{pw.error}</p>{/if}
 				</div>
@@ -191,11 +191,11 @@
 	</section>
 
 	<section class="section">
-		<h2 class="section-title">{t('Look')}</h2>
+		<h2 class="section-title">{t('look')}</h2>
 
 		<div class="field">
-			<span class="field-name">{t('Theme')}</span>
-			<div class="segmented has-glide" role="group" aria-label={t('Theme')} use:glide={'[aria-pressed="true"]'}>
+			<span class="field-name">{t('theme')}</span>
+			<div class="segmented has-glide" role="group" aria-label={t('theme')} use:glide={'[aria-pressed="true"]'}>
 				{#each THEMES as th}
 					<button aria-pressed={hub.data.settings.theme === th.v} onclick={() => (hub.data.settings.theme = th.v)}>{t(th.l)}</button>
 				{/each}
@@ -203,8 +203,8 @@
 		</div>
 
 		<div class="field">
-			<span class="field-name">{t('Accent')}</span>
-			<div class="swatches" role="radiogroup" aria-label={t('Accent color')}>
+			<span class="field-name">{t('accent')}</span>
+			<div class="swatches" role="radiogroup" aria-label={t('accent color')}>
 				{#each ACCENTS as a}
 					<button
 						class="swatch"
@@ -221,8 +221,8 @@
 		</div>
 
 		<div class="field">
-			<span class="field-name">{t('Language')}</span>
-			<div class="segmented has-glide" role="group" aria-label={t('Language')} use:glide={'[aria-pressed="true"]'}>
+			<span class="field-name">{t('language')}</span>
+			<div class="segmented has-glide" role="group" aria-label={t('language')} use:glide={'[aria-pressed="true"]'}>
 				{#each LANGS as l}
 					<button aria-pressed={hub.data.settings.lang === l.v} onclick={() => (hub.data.settings.lang = l.v)}>{l.l}</button>
 				{/each}
@@ -231,26 +231,26 @@
 
 		<!-- Small sounds for ticks, counts, answers and undo. Turning them on plays one, so you hear what they're like. -->
 		<div class="field">
-			<span class="field-name">{t('Sounds')}</span>
-			<div class="segmented has-glide" role="group" aria-label={t('Sounds')} use:glide={'[aria-pressed="true"]'}>
-				<button aria-pressed={hub.data.settings.sfx} onclick={() => ((hub.data.settings.sfx = true), setSfx(true), sfx.tick())}>{t('On')}</button>
-				<button aria-pressed={!hub.data.settings.sfx} onclick={() => (hub.data.settings.sfx = false)}>{t('Off')}</button>
+			<span class="field-name">{t('sounds')}</span>
+			<div class="segmented has-glide" role="group" aria-label={t('sounds')} use:glide={'[aria-pressed="true"]'}>
+				<button aria-pressed={hub.data.settings.sfx} onclick={() => ((hub.data.settings.sfx = true), setSfx(true), sfx.tick())}>{t('on')}</button>
+				<button aria-pressed={!hub.data.settings.sfx} onclick={() => (hub.data.settings.sfx = false)}>{t('off')}</button>
 			</div>
 		</div>
 	</section>
 
 	<section class="section">
-		<h2 class="section-title">{t('Data')}</h2>
+		<h2 class="section-title">{t('data')}</h2>
 
 		<div class="field">
-			<span class="field-name">{t('Backup')}</span>
+			<span class="field-name">{t('backup')}</span>
 			<div class="field-value">
-				<button class="btn btn-soft" onclick={exportData}><Icon name="download" />{t('Download a copy')}</button>
+				<button class="btn btn-soft" onclick={exportData}><Icon name="download" />{t('download a copy')}</button>
 			</div>
 		</div>
 
 		<div class="field">
-			<span class="field-name">{t('Start over')}</span>
+			<span class="field-name">{t('start over')}</span>
 			<div class="field-value">
 				{#if clear.open}
 					<PillField
@@ -258,31 +258,31 @@
 						bind:error={clear.error}
 						width={clear.width}
 						tone="danger"
-						placeholder={t('Access code')}
-						label={t('Access code to delete all data')}
+						placeholder={t('access code')}
+						label={t('access code to delete all data')}
 						icon="trash"
-						tip={t('Delete everything')}
+						tip={t('delete everything')}
 						busy={clear.busy}
 						onsubmit={confirmClear}
 						oncancel={closeClear}
 					/>
 				{:else}
-					<HoldButton icon="trash" tone="danger" label={t('Hold to clear all data')} onhold={startClear} />
+					<HoldButton icon="trash" tone="danger" label={t('hold to clear all data')} onhold={startClear} />
 				{/if}
 			</div>
 		</div>
 	</section>
 
 	<section class="section">
-		<h2 class="section-title">{t('About')}</h2>
+		<h2 class="section-title">{t('about')}</h2>
 
 		<div class="field">
-			<span class="field-name">{t('Version')}</span>
+			<span class="field-name">{t('version')}</span>
 			<span class="value tabular">{updated}</span>
 		</div>
 
 		<div class="field">
-			<span class="field-name">{t('Author')}</span>
+			<span class="field-name">{t('author')}</span>
 			<div class="field-value">
 				<!-- A button, like everything else here: opens the site in a new tab. -->
 				<button class="btn btn-soft" onclick={() => open('https://hedwy.art', '_blank', 'noopener')}>hedwy</button>
