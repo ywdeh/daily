@@ -190,6 +190,31 @@
 	transition: --c-accent var(--dur-slow) var(--ease-in-out) !important;
 }
 
+/* ---- Changing language ----
+   The new words sweep over the old ones with a soft edge (a view transition of the whole
+   screen): left to right into Russian, right to left back into English, the way the two
+   sit in the language switch. The old screen stays put underneath until it's covered. The
+   new side is live, so the boxes easing to their new sizes show as it sweeps. */
+:root[data-lang-to]::view-transition-old(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+:root[data-lang-to]::view-transition-new(root) {
+	animation: lang-wipe 520ms var(--ease-in-out) both;
+	mix-blend-mode: normal;
+	mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+	mask-size: 250% 100%;
+	mask-repeat: no-repeat;
+}
+:root[data-lang-to='en']::view-transition-new(root) {
+	animation-direction: reverse;
+	mask-image: linear-gradient(to left, #000 40%, transparent 60%);
+}
+@keyframes lang-wipe {
+	from { mask-position: 100% 0; }
+	to { mask-position: 0% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--dur-fast: 0ms;

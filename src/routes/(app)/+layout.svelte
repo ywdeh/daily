@@ -1,6 +1,6 @@
 <script>
-	import { onMount, untrack } from 'svelte';
-	import { DUR } from '#lib/motion.js';
+	import { onMount, tick, untrack } from 'svelte';
+	import { DUR, glideSizes } from '#lib/motion.js';
 	import { page } from '$app/state';
 	import { goto, onNavigate } from '$app/navigation';
 	import { Hub, setHub } from '#lib/hub.svelte.js';
@@ -24,15 +24,25 @@
 	// The interface language follows the setting. Set before the first render too,
 	// so the server's page is already in the right language.
 	i18n.lang = hub.data.settings.lang;
-	// A change of language: every word changes at once (no label easing on its own),
-	// and the screen fades back in, instead of jumping.
+	// A change of language: the new words sweep across over the old ones (left to right
+	// into Russian, back the other way; tokens.css, "Changing language"), while every
+	// button, pill and card eases to its new size and what's beside or below slides along
+	// (glideSizes). No label eases on its own speed. Without view transitions, or with
+	// reduced motion, the words just change.
 	$effect.pre(() => {
 		const lang = hub.data.settings.lang;
 		if (lang === untrack(() => i18n.lang)) return;
-		calm(() => (i18n.lang = lang));
-		for (const el of document.querySelectorAll('.shell, .side.open')) {
-			el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: DUR.slow, easing: 'ease-out' });
-		}
+		const swap = async () => {
+			calm(() => (i18n.lang = lang));
+			await tick();
+		};
+		if (!document.startViewTransition || !DUR.base) return void swap();
+		const roots = [...document.querySelectorAll('.shell, .side.open')];
+		const root = document.documentElement;
+		root.dataset.langTo = lang;
+		document
+			.startViewTransition(() => glideSizes(roots, swap))
+			.finished.finally(() => delete root.dataset.langTo);
 	});
 	$effect(() => {
 		document.documentElement.lang = hub.data.settings.lang;

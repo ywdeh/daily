@@ -23,6 +23,7 @@ export function glideHeight(node) {
 	let last = 0;
 	/** @type {Animation | null} */
 	let running = null;
+	node.dataset.glide = ''; // glideSizes leaves it to this
 	const ro = new ResizeObserver(() => {
 		if (!node.isConnected) return ro.disconnect(); // gone from the page
 		if (running) return; // our own animation resizing it
@@ -69,6 +70,51 @@ export function glideWraps(root) {
 	const mo = new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(scan)));
 	mo.observe(root, { childList: true, subtree: true });
 	return () => mo.disconnect();
+}
+
+// ---- Everything that changes size at once: glideSizes(roots, change) ----
+// For a change that resizes much of the screen in one go (a new language: every label
+// gets longer or shorter). Each visible box, such as a button, a pill or a card, is
+// measured before and after, and the ones that changed ease from the old size to the new,
+// so what sits beside or below them slides along instead of jumping. The words themselves
+// change at once. Rows already gliding on their own (glideHeight) are left to that.
+const BOXY = 'button, a, input, select, textarea, label, [role="tab"], [role="radio"]';
+/** @param {Element} el */
+const boxy = (el) => {
+	if (el.matches(BOXY)) return true;
+	const s = getComputedStyle(el);
+	return s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.borderTopWidth !== '0px' || s.borderLeftWidth !== '0px';
+};
+/**
+ * @param {Element[]} roots
+ * @param {() => Promise<void> | void} change  makes the change and resolves once the DOM shows it
+ */
+export async function glideSizes(roots, change) {
+	if (!DUR.base) return change();
+	/** @type {Map<HTMLElement, { w: number, h: number }>} */
+	const before = new Map();
+	for (const root of roots) {
+		for (const el of root.querySelectorAll('*')) {
+			if (!(el instanceof HTMLElement) || el.closest('[data-glide]') === el || !el.offsetParent) continue;
+			const d = getComputedStyle(el).display;
+			if (d === 'inline' || d === 'contents' || !boxy(el)) continue;
+			before.set(el, { w: el.offsetWidth, h: el.offsetHeight });
+		}
+	}
+	await change();
+	for (const [el, was] of before) {
+		if (!el.isConnected) continue;
+		const w = el.offsetWidth, h = el.offsetHeight;
+		if (w === was.w && h === was.h) continue;
+		const from = { overflow: 'hidden', boxSizing: 'border-box', width: `${was.w}px`, height: `${was.h}px` };
+		const to = { overflow: 'hidden', boxSizing: 'border-box', width: `${w}px`, height: `${h}px` };
+		if (w === was.w) (delete from.width, delete to.width);
+		// A box growing round a longer label would wrap it until it's wide enough: keep the
+		// label on one line meanwhile (it's clipped, and revealed as the box widens).
+		else from.whiteSpace = to.whiteSpace = 'nowrap';
+		if (h === was.h) (delete from.height, delete to.height);
+		el.animate([from, to], { duration: DUR.base, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
+	}
 }
 
 // ---- Rows of a list that falls back to built-in placeholders ----
