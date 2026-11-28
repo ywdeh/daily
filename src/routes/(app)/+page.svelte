@@ -202,7 +202,7 @@
 
 	function onKeydown(e) {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
-		if (/** @type {HTMLElement} */ (e.target).closest('input, textarea, select, [role="dialog"], [role="menu"]')) return;
+		if (e.target instanceof Element && e.target.closest('input, textarea, select, [role="dialog"], [role="menu"]')) return;
 		if (e.key === '[') go(-1);
 		else if (e.key === ']') go(1);
 		else if (e.key === 't' || e.key === 'T') day = hub.today;

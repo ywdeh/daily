@@ -498,11 +498,14 @@ export class Hub {
 			return;
 		}
 		try {
+			const body = `{"state":${state},"rev":${JSON.stringify(this.rev)},"account":${JSON.stringify(this.account.id)}}`;
 			const res = await fetch('/api/state', {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: `{"state":${state},"rev":${JSON.stringify(this.rev)},"account":${JSON.stringify(this.account.id)}}`,
-				keepalive
+				body,
+				// keepalive lets the save outlive a closing tab, but browsers refuse it past
+				// 64 KB; a bigger hub goes as a normal request (sent as the tab hides).
+				keepalive: keepalive && new Blob([body]).size < 60_000
 			});
 			if (res.status === 401) {
 				location.href = '/access';

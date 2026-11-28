@@ -37,6 +37,8 @@
 	let asked = $state(0);
 	let finished = $state(false);
 	let passed = $state(false);
+	// Shown once, for the tip the lesson opened with.
+	// svelte-ignore state_referenced_locally
 	let showTip = $state(!!tip);
 
 	/** @type {null | { result: 'right' | 'close' | 'wrong', answer: string }} */
@@ -183,7 +185,7 @@
 	// the answer field. Caught first, so the page's shortcuts don't fire mid-lesson.
 	function onKey(e) {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
-		const inField = /** @type {HTMLElement} */ (e.target).closest('input, textarea');
+		const inField = e.target instanceof Element && e.target.closest('input, textarea');
 		const typing = step?.kind === 'type' && !feedback && !finished && !showTip; // letters are letters here
 		// While you write, a space is a space; anywhere else it means "go on".
 		const forward = e.key === 'Enter' || (e.key === ' ' && !typing);

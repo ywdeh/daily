@@ -201,8 +201,8 @@
 	// Items with actions open theirs first (and stop the event). Anywhere else gets the
 	// same menu, empty. Text fields and selected text keep the browser's, for copy/paste.
 	function onContextMenu(e) {
-		const el = /** @type {HTMLElement} */ (e.target);
-		if (el.closest('input, textarea, [contenteditable="true"]')) return;
+		const el = e.target instanceof Element ? e.target : null;
+		if (el?.closest('input, textarea, [contenteditable="true"]')) return;
 		if (String(getSelection() ?? '').trim()) return;
 		e.preventDefault();
 		openMenu(e.clientX, e.clientY, []);
@@ -212,8 +212,9 @@
 	function onKeydown(e) {
 		// A page that handles a key itself (a lesson uses 1–4 for answers) prevents it first.
 		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ctx.open) return;
-		const el = /** @type {HTMLElement} */ (e.target);
-		if (el.closest('input, textarea, select, [contenteditable="true"]')) return;
+		// Keys can come from the window itself (nothing focused), which isn't an element.
+		const el = e.target instanceof Element ? e.target : null;
+		if (el?.closest('input, textarea, select, [contenteditable="true"]')) return;
 		const nav = NAV.find((n, i) => e.key === String(i + 1) || n.key === e.key.toLowerCase());
 		if (nav) {
 			e.preventDefault();
