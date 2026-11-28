@@ -23,7 +23,9 @@ export async function handle({ event, resolve }) {
 	const response = await resolve(event);
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
-	response.headers.set('Referrer-Policy', 'no-referrer');
+	// Nothing goes to other sites. Not "no-referrer": that makes browsers send `Origin: null`
+	// on form posts, which SvelteKit then blocks as cross-site (sign-in, sign-out).
+	response.headers.set('Referrer-Policy', 'same-origin');
 	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 	if (event.url.protocol === 'https:') response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 	// Private hub: keep it out of search engines.

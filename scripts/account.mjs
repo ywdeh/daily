@@ -36,7 +36,9 @@ function d1(sql) {
 	const file = path.join(os.tmpdir(), `hub-${randomHex(6)}.sql`);
 	fs.writeFileSync(file, sql);
 	try {
-		const out = execFileSync(process.execPath, [WRANGLER, 'd1', 'execute', 'DB', remote ? '--remote' : '--local', '--json', '--file', file], {
+		// Reads go as --command: the live database doesn't return rows for --file.
+		const source = /^SELECT\b/i.test(sql) && !sql.includes('\n') ? ['--command', sql] : ['--file', file];
+		const out = execFileSync(process.execPath, [WRANGLER, 'd1', 'execute', 'DB', remote ? '--remote' : '--local', '--json', ...source], {
 			encoding: 'utf8',
 			stdio: ['ignore', 'pipe', 'pipe'],
 			maxBuffer: 64 * 1024 * 1024
