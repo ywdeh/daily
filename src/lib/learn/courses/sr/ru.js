@@ -1,6 +1,13 @@
 // Russian for the Serbian course: unit names, lesson titles, tips, notes and
-// meanings, keyed by their English text in course.js.
+// meanings, keyed by their English text in units.js and index.js.
 export const COURSE_RU = {
+	// ---------------------------------------------------------------- answering
+	'write it in serbian': 'напишите по-сербски',
+	'type in serbian': 'напишите по-сербски',
+	'put it together in serbian': 'соберите фразу по-сербски',
+	'or press c, s, z or d again for the next one. plain letters count too':
+		'или нажмите c, s, z или d ещё раз, чтобы получить следующую. простые буквы тоже засчитываются',
+
 	// ---------------------------------------------------------------- units
 	hello: 'привет',
 	'who are you?': 'кто ты?',
@@ -474,11 +481,4 @@ export const COURSE_RU = {
 	'the best': 'самый лучший',
 	'this is better': 'это лучше',
 	'do you have something cheaper?': 'у вас есть что-нибудь подешевле?',
-	// Levels, on the path
-	'to be continued': 'продолжение следует',
-	'new lessons will show up here as they’re written': 'новые уроки появятся здесь, как только будут готовы',
-	beginner: 'начальный',
-	elementary: 'базовый',
-	'say who you are, count, order, find your way and read signs, in short set phrases': 'рассказать о себе, считать, заказывать, найти дорогу и читать вывески короткими готовыми фразами',
-	'talk about your day, yesterday and tomorrow, and get through shops, trips and the doctor': 'рассказать о своём дне, о вчера и завтра, справиться в магазине, в поездке и у врача'
 };

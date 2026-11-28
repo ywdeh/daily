@@ -15,65 +15,73 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import LessonPlayer from '#lib/components/LessonPlayer.svelte';
 	import { tone, about } from '#lib/components/People.svelte';
-	import { UNITS, LESSON, UNIT, PATH, ITEMS } from '#lib/learn/course.js';
 	import { lessonSteps, testSteps, practiceSteps, dueItems, currentIndex, stepState } from '#lib/learn/engine.js';
 	import { t, plural } from '#lib/i18n.svelte.js';
 
 	const hub = getHub();
-	const learn = $derived(hub.data.learn);
+	/** The course open here, and your progress in it. */
+	const course = $derived(hub.course);
+	const learn = $derived(hub.progressOf(course.id));
+	/** Its own texts, in the interface language. */
+	const ct = (s, vars) => course.t(s, vars);
 
-	const cur = $derived(currentIndex(learn));
-	const lessonsDone = $derived(Object.keys(learn.done).filter((id) => LESSON[id]).length);
-	const lessonsAll = UNITS.reduce((n, u) => n + u.lessons.length, 0);
-	const wordsMet = $derived(Object.keys(learn.items).filter((id) => ITEMS.some((i) => i.id === id)).length);
-	const due = $derived(dueItems(learn, hub.today).length);
+	const cur = $derived(currentIndex(course, learn));
+	const lessonsDone = $derived(Object.keys(learn.done).filter((id) => course.lesson[id]).length);
+	const lessonsAll = $derived(course.lessons.length);
+	const wordsMet = $derived(Object.keys(learn.items).filter((id) => course.item[id]).length);
+	const due = $derived(dueItems(course, learn, hub.today).length);
+	const streak = $derived(hub.streakIn(course.id));
 
-	/** @type {null | { key: number, mode: 'lesson' | 'test' | 'practice', title: string, tip?: string, steps: any[], finish: (r: any) => void, next?: number }} */
+	/**
+	 * @type {null | { key: number, course: import('#lib/learn/build.js').Course, mode: 'lesson' | 'test' | 'practice', title: string,
+	 *   tip?: string, steps: any[], finish: (r: any) => void, next?: number, progress?: any }}
+	 */
 	let session = $state.raw(kept);
 	/** Open a session (or close it, with null), and remember it for when you come back. */
 	const setSession = (s) => (session = kept = s);
 
-	const pathIndex = (kind, id) => PATH.findIndex((n) => n.kind === kind && n.id === id);
-	const nodeState = (i) => stepState(learn, i, cur);
-
-	/** What the two levels mean, said once where each begins (CEFR, the European scale). */
-	const LEVELS = {
-		A1: { name: 'beginner', about: 'say who you are, count, order, find your way and read signs, in short set phrases' },
-		A2: { name: 'elementary', about: 'talk about your day, yesterday and tomorrow, and get through shops, trips and the doctor' }
-	};
+	const pathIndex = (kind, id) => course.path.findIndex((n) => n.kind === kind && n.id === id);
+	const nodeState = (i) => stepState(course, learn, i, cur);
 
 	function startLesson(id) {
-		const lesson = LESSON[id];
-		const i = pathIndex('lesson', id);
+		const c = course;
+		const lesson = c.lesson[id];
 		setSession({
 			key: ++sessionKey,
+			course: c,
 			mode: 'lesson',
-			title: t(lesson.title),
+			title: c.t(lesson.title),
 			tip: learn.done[id] ? '' : lesson.tip,
-			steps: lessonSteps(id, learn, hub.today),
-			finish: () => hub.finishLesson(id),
-			next: i + 1
+			steps: lessonSteps(c, id, learn, hub.today),
+			finish: () => hub.finishLesson(c.id, id),
+			next: pathIndex('lesson', id) + 1
 		});
 	}
 
 	function startTest(unitId) {
+		const c = course;
 		setSession({
 			key: ++sessionKey,
+			course: c,
 			mode: 'test',
-			title: t('checkpoint: {unit}', { unit: t(UNIT[unitId].en) }),
+			title: t('checkpoint: {unit}', { unit: c.t(c.unit[unitId].en) }),
 			tip: learn.tests[unitId] ? '' : 'ten questions from this unit, no new words. get 8 right to move on',
-			steps: testSteps(unitId),
-			finish: (r) => r.passed && hub.passCheckpoint(unitId),
+			steps: testSteps(c, unitId),
+			finish: (r) => r.passed && hub.passCheckpoint(c.id, unitId),
 			next: pathIndex('test', unitId) + 1
 		});
 	}
 
 	function startPractice() {
-		setSession({ key: ++sessionKey, mode: 'practice', title: t('practice'), steps: practiceSteps(learn, hub.today), finish: () => hub.finishPractice() });
+		const c = course;
+		setSession({ key: ++sessionKey, course: c, mode: 'practice', title: t('practice'), steps: practiceSteps(c, learn, hub.today), finish: () => hub.finishPractice(c.id) });
 	}
 
+	/** Switch to another course: its path, its progress. Saves nothing new until you start it. */
+	const switchTo = (id) => hub.setCourse(id);
+
 	function open(i) {
-		const node = PATH[i];
+		const node = course.path[i];
 		if (!node) return setSession(null);
 		if (node.kind === 'lesson') startLesson(node.id);
 		else startTest(node.id);
@@ -133,13 +141,13 @@
 		ro.observe(pathEl);
 		return () => ro.disconnect();
 	});
-	const preview = (lesson) => lesson.items.slice(0, 3).map((i) => i.sr).join(', ');
-	/** The others on the path: who is working on which lesson right now. */
-	const here = (id) => hub.people.filter((p) => p.lesson === id && p.lessons > 0);
+	const preview = (lesson) => lesson.items.slice(0, 3).map((i) => i.text).join(', ');
+	/** The others on this course's path: who is working on which lesson right now. */
+	const here = (id) => hub.people.filter((p) => p.course === course.id && p.lesson === id && p.lessons > 0);
 
 	/** Every step of a unit in order, its lessons then its checkpoint, with where you stand on it. */
 	const stepsOf = (u) =>
-		[...u.lessons.map((l) => ({ kind: 'lesson', id: l.id, title: t(l.title) })), { kind: 'test', id: u.id, title: t('checkpoint') }].map((n) => ({
+		[...u.lessons.map((l) => ({ kind: 'lesson', id: l.id, title: ct(l.title) })), { kind: 'test', id: u.id, title: t('checkpoint') }].map((n) => ({
 			...n,
 			state: nodeState(pathIndex(n.kind, n.id))
 		}));
@@ -156,10 +164,10 @@
 
 	// Above the title only when there's something to say: a finished course or a streak.
 	const kicker = $derived(
-		cur >= PATH.length
+		cur >= course.path.length
 			? t('you’ve finished the course')
-			: hub.learnStreak >= 2
-				? t('{n} {days} in a row', { n: hub.learnStreak, days: plural(hub.learnStreak, 'day', 'days') })
+			: streak >= 2
+				? t('{n} {days} in a row', { n: streak, days: plural(streak, 'day', 'days') })
 				: ''
 	);
 	const studiedToday = $derived(hub.people.filter((p) => p.learnedToday).map((p) => p.name));
@@ -171,6 +179,7 @@
 	{#key session.key}
 		{@const s = session}
 		<LessonPlayer
+			course={s.course}
 			resume={s.progress}
 			onsuspend={(p) => {
 				// Still the open session (not one you just closed or replaced): keep your place.
@@ -182,13 +191,18 @@
 			tip={session.tip}
 			oncomplete={(r) => session?.finish(r)}
 			onexit={leave}
-			onnext={session.next !== undefined && session.next < PATH.length ? () => open(/** @type {number} */ (session?.next)) : undefined}
+			onnext={session.next !== undefined && session.next < s.course.path.length && s.course === course ? () => open(/** @type {number} */ (session?.next)) : undefined}
 		/>
 	{/key}
 {:else}
 	<header class="hero">
 		{#if kicker}<p class="kicker">{kicker}</p>{/if}
-		<h1 class="headline">{t('serbian')}</h1>
+		<!-- The courses, side by side: the one open is bright, the others wait in grey. -->
+		<h1 class="headline courses">
+			{#each hub.courses as c (c.id)}
+				<button class="course" class:on={c.id === course.id} aria-pressed={c.id === course.id} onclick={() => switchTo(c.id)}>{c.t(c.name)}</button>
+			{/each}
+		</h1>
 		<div class="hero-bar">
 			<!-- The numbers worth knowing, big enough to read at a glance. -->
 			<dl class="stats tabular">
@@ -218,17 +232,17 @@
 			{/each}
 		</svg>
 		<ol>
-			{#each UNITS as u, ui (u.id)}
-				{#if ui === 0 || UNITS[ui - 1].level !== u.level}
-					{@const lv = LEVELS[u.level]}
+			{#each course.units as u, ui (course.id + u.id)}
+				{#if ui === 0 || course.units[ui - 1].level !== u.level}
+					{@const lv = course.levels[u.level]}
 					<li class="level">
-						<h2 class="level-name"><span class="level-code">{u.level.toLowerCase()}</span>{t(lv?.name ?? '')}</h2>
-						{#if lv}<p class="level-about">{t(lv.about)}</p>{/if}
+						<h2 class="level-name"><span class="level-code">{u.level.toLowerCase()}</span>{ct(lv?.name ?? '')}</h2>
+						{#if lv}<p class="level-about">{ct(lv.about)}</p>{/if}
 					</li>
 				{/if}
 				{@const state = unitState(u)}
 				<li class="unit" class:past={state === 'done'} class:ahead={state === 'locked'}>
-					<h2 class="unit-title">{u.sr} <span class="en">{t(u.en)}</span></h2>
+					<h2 class="unit-title">{u.native} <span class="en">{ct(u.en)}</span></h2>
 					{#if state === 'current'}<p class="unit-count tabular">{unitCount(u)}</p>{/if}
 				</li>
 				{#each stepsOf(u) as n (n.kind + n.id)}
@@ -237,10 +251,10 @@
 							<span class="mark" aria-hidden="true"></span>
 							<div class="focus">
 								<h3 class="focus-title">{n.title}</h3>
-								{#if n.kind === 'lesson'}<p class="preview">{preview(LESSON[n.id])}</p>{/if}
+								{#if n.kind === 'lesson'}<p class="preview">{preview(course.lesson[n.id])}</p>{/if}
 								<div class="focus-bar">
 									<button class="btn btn-primary" onclick={() => run(n)}>
-										{lessonsDone || learn.tests[UNITS[0].id] ? t('continue') : t('start')}
+										{lessonsDone || learn.tests[course.units[0].id] ? t('continue') : t('start')}
 									</button>
 									{#each here(n.id) as p (p.name)}
 										<span class="mate" data-accent={tone(p)} data-tip={about(p)}><span class="mate-dot"></span>{p.name}</span>
@@ -281,6 +295,27 @@
 	</div>{/if}
 
 <style>
+	/* The courses as the title: the open one in full colour, the others grey until picked. */
+	.courses {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		column-gap: var(--space-6);
+	}
+	.course {
+		font: inherit;
+		letter-spacing: inherit;
+		color: var(--c-text-3);
+		transition: color var(--dur-fast) var(--ease-out);
+	}
+	.course:hover,
+	.course:focus-visible {
+		color: var(--c-text-2);
+	}
+	.course.on {
+		color: var(--c-text);
+		cursor: default;
+	}
 	.path {
 		position: relative;
 		max-width: 720px;

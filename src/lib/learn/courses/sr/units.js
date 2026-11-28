@@ -1,36 +1,35 @@
 // Serbian, A1 to A2, in Latin script (plus one unit for reading Cyrillic).
 // Units hold short lessons of 4–8 items; every unit ends with a small checkpoint.
+// Every course is written this way (see build.js for what else a course carries):
 //
-//   U(id, serbian name, english name, level, lessons)     a unit
-//   L(id, title, tip, items)                              a lesson
-//   [serbian, english, extra?]                            an item
+//   U(id, name in the language, english name, level, lessons)   a unit
+//   L(id, title, tip, items)                                    a lesson
+//   [text in the language, english, extra?]                     an item
 //
 // extra can carry:
-//   alt:  other accepted Serbian answers (e.g. the women's form: bila sam)
+//   alt:  other accepted answers (e.g. the women's form: bila sam)
 //   note: one short line shown when the item is introduced
-//   id:   only to keep progress when you fix the Serbian of an item (see below)
+//   id:   only to keep progress when you fix the text of an item (see below)
 // In the Cyrillic unit, the "english" side is the Latin reading, and `read` marks it.
 //
 // ---- Editing without losing anyone's progress ----
-// Progress is saved by id, never by position, so units, lessons and items can be added,
-// removed and reordered freely:
+// Progress is saved per course and by id, never by position, so units, lessons and
+// items can be added, removed and reordered freely:
 //   - A unit's id and a lesson's id are written here. Never reuse or change one: a new
 //     lesson gets a new id. A lesson keeps its progress when it moves to another unit.
-//   - An item's id is its Serbian text, lowercase without punctuation ("Kako si?" is
+//   - An item's id is its text, lowercase without punctuation ("Kako si?" is
 //     "kako si"). Changing the English, the note or the alt keeps its progress. Changing
-//     the Serbian makes it a new item, unless you pin the old one: { id: 'old serbian' }.
-//   - The same Serbian can't appear twice. The course refuses to load if it does.
+//     the text makes it a new item, unless you pin the old one: { id: 'old text' }.
+//   - The same text can't appear twice in a course. The course refuses to load if it does.
 //   - A lesson added before where someone has got to is shown to them as new and open:
 //     it never blocks their path or undoes their checkpoints.
-//   - Every English text also needs its Russian in course-ru.js.
+//   - Every English text also needs its Russian in ru.js, and every word of a phrase
+//     its meaning in words.js.
+import { U, L } from '../../build.js';
 
-/** @typedef {{ sr: string, en: string, alt?: string[], note?: string }} Extra */
-
-const U = (id, sr, en, level, lessons, opts = {}) => ({ id, sr, en, level, lessons, ...opts });
-const L = (id, title, tip, items) => ({ id, title, tip, items });
 const f = (masc, fem) => ({ alt: [fem], note: `women say: ${fem}` });
 
-const RAW = [
+export const UNITS = [
 	// ---------------------------------------------------------------- A1
 	U('hello', 'zdravo', 'hello', 'A1', [
 		L('hello-and-goodbye', 'hello and goodbye', 'serbian is read exactly as written: each letter is always the same sound', [
@@ -547,7 +546,7 @@ const RAW = [
 ];
 
 /** What each unit is about, in a few words: shown under its name on the path. */
-const ABOUT = {
+export const ABOUT = {
 	hello: 'greetings, thanks and how are you',
 	who: 'your name, where you’re from, and to be',
 	numbers: 'counting, and asking how many',
@@ -566,69 +565,7 @@ const ABOUT = {
 	free: 'weather, hobbies, meeting up'
 };
 
-/** @typedef {{ id: string, sr: string, en: string, alt: string[], note?: string, read: boolean, sentence: boolean, unit: string, lesson: string }} Item */
-/** @typedef {{ id: string, title: string, tip: string, unit: string, index: number, items: Item[] }} Lesson */
-/** @typedef {{ id: string, sr: string, en: string, about: string, level: 'A1' | 'A2', read: boolean, lessons: Lesson[], items: Item[] }} Unit */
-
-/** An item's id: its Serbian, lowercase, without punctuation. */
-export const itemKey = (sr) =>
-	sr.normalize('NFC').toLowerCase().replace(/[.,!?¿¡;:"“”„'’()…]/g, '').replace(/\s+/g, ' ').trim();
-
-/** @type {Unit[]} */
-export const UNITS = RAW.map((u) => {
-	const lessons = u.lessons.map((l, li) => {
-		const lessonId = l.id;
-		return {
-			id: lessonId,
-			title: l.title,
-			tip: l.tip,
-			unit: u.id,
-			index: li,
-			items: l.items.map(([sr, en, extra = {}]) => ({
-				id: extra.id ?? itemKey(sr),
-				sr,
-				en,
-				alt: extra.alt ?? [],
-				note: extra.note,
-				read: !!u.read,
-				sentence: !u.read && sr.trim().split(/\s+/).length >= 3,
-				unit: u.id,
-				lesson: lessonId
-			}))
-		};
-	});
-	return { id: u.id, sr: u.sr, en: u.en, about: ABOUT[u.id] ?? '', level: u.level, read: !!u.read, lessons, items: lessons.flatMap((l) => l.items) };
-});
-
-export const LESSONS = UNITS.flatMap((u) => u.lessons);
-export const ITEMS = UNITS.flatMap((u) => u.items);
-
-// Two things with one id would share (and scramble) progress: refuse to start instead.
-for (const [what, list] of /** @type {const} */ ([['unit', UNITS], ['lesson', LESSONS], ['item', ITEMS]])) {
-	const seen = new Set();
-	for (const x of list) {
-		if (!x.id) throw new Error(`course.js: a ${what} has no id`);
-		if (seen.has(x.id)) throw new Error(`course.js: two ${what}s share the id "${x.id}"`);
-		seen.add(x.id);
-	}
-}
-export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
-export const LESSON = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
-export const UNIT = Object.fromEntries(UNITS.map((u) => [u.id, u]));
-
-/**
- * The whole path in order: each unit's lessons, then its checkpoint.
- * A step is open once everything before it is done.
- */
-export const PATH = UNITS.flatMap((u) => [
-	...u.lessons.map((l) => ({ kind: /** @type {const} */ ('lesson'), id: l.id, unit: u.id })),
-	{ kind: /** @type {const} */ ('test'), id: u.id, unit: u.id }
-]);
-
 // ---------------------------------------------------------------- saying it out loud
-
-/** Every bit of Serbian the course can say: words, sentences, their other forms, unit names. */
-export const SPEAKABLE = new Set([...ITEMS.flatMap((i) => [i.sr, ...i.alt]), ...UNITS.map((u) => u.sr)]);
 
 const LATIN = { a: 'а', b: 'б', c: 'ц', č: 'ч', ć: 'ћ', d: 'д', đ: 'ђ', e: 'е', f: 'ф', g: 'г', h: 'х', i: 'и', j: 'ј', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', r: 'р', s: 'с', š: 'ш', t: 'т', u: 'у', v: 'в', z: 'з', ž: 'ж' };
 const PAIRS = { dž: 'џ', lj: 'љ', nj: 'њ' };

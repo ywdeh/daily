@@ -246,23 +246,3 @@ export const SENSE = {
 	'da li je daleko': { da: ['(starts a question)', '(вопрос)'] },
 	'jednu kartu za novi sad molim': { novi: ['novi (new)', 'нови (новый)'], sad: ['sad (garden)', 'сад (сад)'] }
 };
-
-/**
- * A phrase in pieces: each word with its meaning (when there is one), and what's between
- * the words as it is. A single word gets no meanings: the lesson already shows it.
- * @param {string} text  the Serbian
- * @param {string} id    the item's id
- * @param {'en' | 'ru'} lang
- * @returns {{ text: string, tip?: string }[]}
- */
-export function glossed(text, id, lang) {
-	const parts = text.split(/([\p{L}]+)/u).filter(Boolean);
-	const words = parts.filter((p) => /\p{L}/u.test(p));
-	if (words.length < 2) return [{ text }];
-	const k = lang === 'ru' ? 1 : 0;
-	return parts.map((p) => {
-		const w = p.toLowerCase();
-		const g = SENSE[id]?.[w] ?? WORDS[w];
-		return g ? { text: p, tip: g[k] } : { text: p };
-	});
-}

@@ -5,22 +5,18 @@
 	import { check, clean, speak, INTERVALS, PASS } from '#lib/learn/engine.js';
 	import { toast } from '#lib/toasts.svelte.js';
 	import { t, i18n } from '#lib/i18n.svelte.js';
-	import { glossed } from '#lib/learn/words.js';
+	import { glossed } from '#lib/learn/gloss.js';
 	import { sfx } from '#lib/sfx.js';
 	import { pauseShortcuts } from '#lib/shortcuts.js';
 
 	// The lesson has the keyboard: the app's shortcuts (n, number keys, notes) wait until it closes.
 	$effect(pauseShortcuts);
 
-	/** A meaning in the interface language. The Cyrillic unit's Latin readings stay as they are. */
-	const mean = (item, text = item.en) => (item.read ? text : t(text));
-	/** Notes like “women say: bila sam” keep their Serbian part. */
-	const noteText = (note) => (note?.startsWith('women say: ') ? t('women say: {form}', { form: note.slice(11) }) : t(note ?? ''));
-
 	/**
-	 * Runs one session. In a lesson or practice, a miss comes back at the end until
-	 * it's right. A checkpoint asks everything once and counts first answers.
+	 * Runs one session of a course. In a lesson or practice, a miss comes back at the end
+	 * until it's right. A checkpoint asks everything once and counts first answers.
 	 * @type {{
+	 *   course: import('#lib/learn/build.js').Course,
 	 *   steps: import('#lib/learn/engine.js').Step[],
 	 *   mode: 'lesson' | 'test' | 'practice',
 	 *   title: string,
@@ -32,7 +28,13 @@
 	 *   onsuspend?: (progress: any) => void
 	 * }}
 	 */
-	let { steps, mode, title, tip = '', oncomplete, onexit, onnext, resume, onsuspend } = $props();
+	let { course, steps, mode, title, tip = '', oncomplete, onexit, onnext, resume, onsuspend } = $props();
+
+	/** A meaning in the interface language. The Cyrillic unit's Latin readings stay as they are. */
+	const mean = (item, text = item.en) => (item.read ? text : course.t(text));
+	/** Notes like “women say: bila sam” keep their part in the language. */
+	const noteText = (note) =>
+		note?.startsWith('women say: ') ? t('women say: {form}', { form: note.slice(11) }) : course.t(note ?? '');
 
 	const hub = getHub();
 	const testing = $derived(mode === 'test');
@@ -71,7 +73,7 @@
 	const step = $derived(queue[pos]);
 	const progress = $derived(finished ? 1 : pos / queue.length);
 
-	// ---- Hearing it: a speaker beside the Serbian, new words said on their own, and small
+	// ---- Hearing it: a speaker beside the phrase, new words said on their own, and small
 	// sounds for right, wrong and done. The one speaker switch in the bar mutes all of it. ----
 	const sound = $derived(hub.data.settings.sound);
 	/** @param {keyof typeof sfx} name */
@@ -79,7 +81,7 @@
 	let saying = $state('');
 	async function say(text, quiet = false) {
 		saying = text;
-		const ok = await speak(text);
+		const ok = await speak(text, course);
 		if (saying === text) saying = '';
 		if (!ok && !quiet) toast(t('can’t play the sound right now'));
 	}
@@ -91,12 +93,12 @@
 		if (!item) return;
 		untrack(() => {
 			heard = undefined;
-			hub.meetItem(item.id);
-			if (aloud) say(item.sr, true);
+			hub.meetItem(course.id, item.id);
+			if (aloud) say(item.text, true);
 		});
 	});
 
-	// Match round: tap a Serbian word, then its meaning.
+	// Match round: tap a word, then its meaning.
 	let left = $state(/** @type {string | null} */ (null));
 	let paired = $state(/** @type {string[]} */ (was.paired ?? []));
 	let miss = $state(/** @type {string | null} */ (null));
@@ -132,17 +134,17 @@
 		if (first) {
 			asked++;
 			if (ok) right++;
-			if (step.item) hub.gradeItem(step.item.id, ok, INTERVALS);
+			if (step.item) hub.gradeItem(course.id, step.item.id, ok, INTERVALS);
 		}
 		// Outside a checkpoint, a miss comes round again at the end.
 		if (!ok && !testing) queue.push({ ...step, key: queue.length + 1000, again: true });
-		if (ok && sound && step.item && step.kind !== 'pick') say(step.item.sr, true);
+		if (ok && sound && step.item && step.kind !== 'pick') say(step.item.text, true);
 	}
 
 	function choose(option) {
 		if (feedback || !step.item) return;
 		chosen = option;
-		const target = step.kind === 'pick' ? step.item.en : step.item.sr;
+		const target = step.kind === 'pick' ? step.item.en : step.item.text;
 		grade(option === target ? 'right' : 'wrong', target);
 	}
 
@@ -194,8 +196,7 @@
 	/** @type {HTMLInputElement | undefined} */
 	let field = $state();
 
-	// Serbian letters most keyboards don't have: put one where the cursor is.
-	const SPECIAL = ['č', 'ć', 'š', 'ž', 'đ'];
+	// The course's letters most keyboards don't have: put one where the cursor is.
 	function insert(ch) {
 		if (!field || feedback) return;
 		field.focus();
@@ -215,14 +216,13 @@
 
 	/**
 	 * Pressing a letter again right after it turns it into the next one, in the order of
-	 * the buttons: c, č, ć, then c again; s, š; z, ž; d, đ. No answer in the course has
-	 * any of these doubled, so nothing is lost.
+	 * the buttons, where the course allows it (Serbian: c, č, ć, then c again; s, š; z, ž;
+	 * d, đ). A course whose answers double these letters has no cycle.
+	 * @param {KeyboardEvent} e
 	 */
-	const CYCLE = { c: ['c', 'č', 'ć'], s: ['s', 'š'], z: ['z', 'ž'], d: ['d', 'đ'] };
-	/** @param {KeyboardEvent} e */
 	function cycleLetter(e) {
 		if (!field || feedback || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-		const ring = CYCLE[e.key.toLowerCase()];
+		const ring = course.cycle[e.key.toLowerCase()];
 		const at = field.selectionStart ?? typed.length;
 		if (!ring || at !== field.selectionEnd || at === 0) return;
 		const before = typed[at - 1];
@@ -254,7 +254,7 @@
 		if ((letter === 'v' || letter === 'r') && !inField && !typing) {
 			e.preventDefault();
 			if (letter === 'v') toggleSound();
-			else if (step?.item && !finished && !showTip) say(step.item.sr);
+			else if (step?.item && !finished && !showTip) say(step.item.text);
 			return;
 		}
 		if (e.key === 'Escape') {
@@ -283,7 +283,7 @@
 		if (step?.kind === 'intro' && forward) {
 			e.preventDefault();
 			next();
-		} else if ((step?.kind === 'pick' || step?.kind === 'pickSr') && /^[1-4]$/.test(e.key)) {
+		} else if ((step?.kind === 'pick' || step?.kind === 'pickText') && /^[1-4]$/.test(e.key)) {
 			e.preventDefault();
 			const o = step.options?.[+e.key - 1];
 			if (o) choose(o);
@@ -308,9 +308,9 @@
 		}
 	}
 
-	const big = (item) => (item?.read && item.sr.length === 1 ? `${item.sr.toUpperCase()} ${item.sr}` : item?.sr);
+	const big = (item) => (item?.read && item.text.length === 1 ? `${item.text.toUpperCase()} ${item.text}` : item?.text);
 	const verdict = { right: 'right', close: 'almost, mind the letters', wrong: 'not quite' };
-	/** The answer to show: Serbian as is, a meaning translated. */
+	/** The answer to show: the language as is, a meaning translated. */
 	const shown = (answer) => (step.kind === 'pick' ? mean(step.item, answer) : answer);
 </script>
 
@@ -322,9 +322,9 @@
 	</button>
 {/snippet}
 
-<!-- A Serbian phrase whose words each show what they mean on their own when hovered (or tapped). -->
+<!-- A phrase whose words each show what they mean on their own when hovered (or tapped). -->
 {#snippet phrase(/** @type {string} */ text, /** @type {string} */ id)}
-	{#each glossed(text, id, i18n.lang) as p}{#if p.tip}<span class="w" data-tip={p.tip} data-tip-tap>{p.text}</span>{:else}{p.text}{/if}{/each}
+	{#each glossed(course, text, id, i18n.lang) as p}{#if p.tip}<span class="w" data-tip={p.tip} data-tip-tap>{p.text}</span>{:else}{p.text}{/if}{/each}
 {/snippet}
 
 <div class="player">
@@ -370,7 +370,7 @@
 	{:else if showTip}
 		<div class="stage enter">
 			<p class="cue">{t('before you start')}</p>
-			<p class="tip copy">{t(tip)}</p>
+			<p class="tip copy">{course.t(tip)}</p>
 			<button class="btn btn-primary go" use:grabFocus onclick={() => (showTip = false)}>{t('start')}</button>
 		</div>
 	{:else if step}
@@ -381,27 +381,27 @@
 				{#if step.kind === 'intro' && step.item}
 					<p class="cue">{step.item.read ? t('new letter') : t('new')}</p>
 					<div class="say">
-						<p class="word copy">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
-						{@render speaker(step.item.sr)}
+						<p class="word copy">{#if step.item.read}{big(step.item)}{:else}{@render phrase(step.item.text, step.item.id)}{/if}</p>
+						{@render speaker(step.item.text)}
 					</div>
 					<p class="meaning copy">{mean(step.item)}</p>
 					{#if step.item.note}<p class="note copy">{noteText(step.item.note)}</p>{/if}
 					<button class="btn btn-primary go" use:grabFocus onclick={next}>{t('got it')}</button>
 
-				{:else if (step.kind === 'pick' || step.kind === 'pickSr') && step.item}
+				{:else if (step.kind === 'pick' || step.kind === 'pickText') && step.item}
 					<p class="ask">{step.kind === 'pick' ? (step.item.read ? t('how do you read this?') : t('what does this mean?')) : t('how do you say this?')}</p>
 					{#if step.kind === 'pick'}
 						<div class="say">
 							<!-- A checkpoint gives no hints: its words show their meanings only once it's answered. -->
-							<p class="prompt copy">{#if step.item.read}{big(step.item)}{:else if testing}{step.item.sr}{:else}{@render phrase(step.item.sr, step.item.id)}{/if}</p>
-							{@render speaker(step.item.sr)}
+							<p class="prompt copy">{#if step.item.read}{big(step.item)}{:else if testing}{step.item.text}{:else}{@render phrase(step.item.text, step.item.id)}{/if}</p>
+							{@render speaker(step.item.text)}
 						</div>
 					{:else}
 						<p class="prompt copy">{mean(step.item)}</p>
 					{/if}
 					<div class="options">
 						{#each step.options ?? [] as o, i}
-							{@const target = step.kind === 'pick' ? step.item.en : step.item.sr}
+							{@const target = step.kind === 'pick' ? step.item.en : step.item.text}
 							<button
 								class="opt"
 								class:right={feedback && o === target}
@@ -415,11 +415,11 @@
 					</div>
 
 				{:else if step.kind === 'type' && step.item}
-					<p class="ask">{step.item.read ? t('write it in latin letters') : t('write it in serbian')}</p>
+					<p class="ask">{step.item.read ? t('write it in latin letters') : course.t(course.ui.write)}</p>
 					{#if step.item.read}
 						<div class="say">
 							<p class="prompt copy">{big(step.item)}</p>
-							{@render speaker(step.item.sr)}
+							{@render speaker(step.item.text)}
 						</div>
 					{:else}
 						<p class="prompt copy">{mean(step.item)}</p>
@@ -428,7 +428,7 @@
 						<input
 							autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other"
 							class="input"
-							placeholder={step.item.read ? t('latin letters') : t('type in serbian')}
+							placeholder={step.item.read ? t('latin letters') : course.t(course.ui.type)}
 							spellcheck="false"
 							autocapitalize="none"
 							bind:value={typed}
@@ -440,18 +440,18 @@
 						/>
 						<button class="btn btn-primary" disabled={!feedback && !typed.trim()}>{feedback ? t('continue') : t('check')}</button>
 					</form>
-					{#if !step.item.read}
+					{#if !step.item.read && course.letters.length}
 						<!-- The letters a usual keyboard lacks, one click away. Clicking keeps the cursor in the field. -->
 						<div class="letters">
-							{#each SPECIAL as ch}
+							{#each course.letters as ch}
 								<button class="letter" type="button" disabled={!!feedback} onmousedown={(e) => e.preventDefault()} onclick={() => insert(ch)} aria-label={t('insert {letter}', { letter: ch })}>{ch}</button>
 							{/each}
-							<span class="hint subtle">{t('or press c, s, z or d again for the next one. plain letters count too')}</span>
+							{#if course.hint}<span class="hint subtle">{course.t(course.hint)}</span>{/if}
 						</div>
 					{/if}
 
 				{:else if step.kind === 'tiles' && step.item}
-					<p class="ask">{t('put it together in serbian')}</p>
+					<p class="ask">{course.t(course.ui.build)}</p>
 					<p class="prompt copy">{mean(step.item)}</p>
 					<div class="built" class:right={feedback?.result === 'right'} class:wrong={feedback?.result === 'wrong'}>
 						{#each built as w, k (k + w)}
@@ -491,13 +491,13 @@
 			<div>
 				<p class="verdict">{t(verdict[feedback.result])}</p>
 				{#if feedback.result !== 'right' || clean(typed) !== clean(feedback.answer)}
-					{#if step.kind !== 'pick' && step.kind !== 'pickSr' || feedback.result === 'wrong'}
+					{#if step.kind !== 'pick' && step.kind !== 'pickText' || feedback.result === 'wrong'}
 						<p class="answer copy"><span>{#if step.item && step.kind !== 'pick' && !step.item.read}{@render phrase(feedback.answer, step.item.id)}{:else}{shown(feedback.answer)}{/if}</span>{#if step.item && step.kind !== 'pick' && !step.item.read}<span class="gloss">{mean(step.item)}</span>{/if}</p>
 					{/if}
 				{/if}
 			</div>
 			<div class="feedback-actions">
-				{#if step.item && step.kind !== 'pick'}{@render speaker(step.item.sr)}{/if}
+				{#if step.item && step.kind !== 'pick'}{@render speaker(step.item.text)}{/if}
 				{#if step.kind !== 'type'}<button class="btn btn-primary" use:grabFocus onclick={next}>{t('continue')}</button>{/if}
 			</div>
 		</div>

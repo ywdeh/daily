@@ -18,7 +18,7 @@ const BODY = {
 			'pick one for the day if you like, it colours the hub',
 			'',
 			'learn',
-			'serbian from first words to a2, a few minutes at a time',
+			'serbian or german, from first words to a2, a few minutes at a time',
 			'',
 			'notes',
 			'everything else, open beside any page',
@@ -49,7 +49,7 @@ const BODY = {
 			'отметьте его для дня, если хотите, оно окрашивает хаб',
 			'',
 			'учёба',
-			'сербский с первых слов до a2, по несколько минут',
+			'сербский или немецкий, с первых слов до a2, по несколько минут',
 			'',
 			'заметки',
 			'всё остальное, открываются рядом с любой страницей',
@@ -70,7 +70,7 @@ const BODY = {
 /** @param {'en' | 'ru'} lang */
 export function aboutNote(lang) {
 	const b = BODY[lang] ?? BODY.en;
-	return { id: 'about', title: b.title, updated: '2026-11-27', body: b.body.join('\n') };
+	return { id: 'about', title: b.title, updated: '2026-11-28', body: b.body.join('\n') };
 }
 
 export const ABOUT = aboutNote('en');

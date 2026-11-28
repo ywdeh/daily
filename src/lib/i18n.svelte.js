@@ -1,7 +1,6 @@
 // Interface language. English is the source: every string is written in English in
 // the code and looked up here for Russian. A string with no translation stays English.
 import { RU } from './i18n-ru.js';
-import { COURSE_RU } from './learn/course-ru.js';
 
 /** @typedef {'en' | 'ru'} Lang */
 export const LANGS = /** @type {const} */ ([
@@ -11,14 +10,16 @@ export const LANGS = /** @type {const} */ ([
 
 export const i18n = $state({ lang: /** @type {Lang} */ ('en') });
 
-const DICT = { ...COURSE_RU, ...RU };
-
 /**
  * Translate. `{name}` placeholders are filled from vars:
  * t('{n} of {total} done', { n: 2, total: 5 })
+ * A course passes its own Russian as `own`, looked at first (see learn/build.js).
+ * @param {string} s
+ * @param {Record<string, any>} [vars]
+ * @param {Record<string, string>} [own]
  */
-export function t(s, vars) {
-	let out = i18n.lang === 'ru' ? (DICT[s] ?? s) : s;
+export function t(s, vars, own) {
+	let out = i18n.lang === 'ru' ? (own?.[s] ?? RU[s] ?? s) : s;
 	if (vars) out = out.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 	return out;
 }

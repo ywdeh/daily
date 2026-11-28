@@ -2,7 +2,8 @@
 // a debounced save pushes the snapshot to the server in the background.
 import { getContext, setContext } from 'svelte';
 import { addDays, diffDays, todayKey, weekday } from './dates.js';
-import { upgradeLearn } from './learn/progress.js';
+import { upgradeLearn, emptyLearn, emptyProgress, NO_PROGRESS, lastUsed } from './learn/progress.js';
+import { COURSES, COURSE_LIST, FIRST_COURSE, courseOf } from './learn/courses/index.js';
 import { t } from './i18n.svelte.js';
 
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -60,16 +61,9 @@ export function defaultState() {
 		tasks: [],
 		journal: {},
 		notes: [], // the welcome note is built in (see about.js), not stored
-		learn: defaultLearn()
+		learn: emptyLearn(FIRST_COURSE) // the courses: see learn/progress.js
 	};
 }
-
-/**
- * The Serbian course. done: lessons finished (id → day). tests: checkpoints passed
- * (unit id → day). items: every word met, with its review box and next due day.
- * days: how many sessions were finished on each day.
- */
-const defaultLearn = () => ({ done: {}, tests: {}, items: {}, days: {}, ids: 2 });
 
 /** Drop counts left behind by routines that were deleted. */
 function pruneCounts(counts, routines) {
@@ -101,7 +95,7 @@ function normalize(s) {
 		tasks: s.tasks ?? [],
 		journal: s.journal ?? {},
 		notes: (s.notes ?? []).filter((n) => !isOldWelcome(n)),
-		learn: upgradeLearn({ ...defaultLearn(), ...(s.learn ?? {}) })
+		learn: upgradeLearn(s.learn, FIRST_COURSE)
 	};
 }
 
@@ -359,34 +353,64 @@ export class Hub {
 	}
 
 	// ---------------- learning ----------------
+	// Each course keeps its own progress (learn/progress.js). Every change names the
+	// course it's in, so a session always lands in the course it was started from.
+
+	/** The course open on the learn page. */
+	get course() {
+		return courseOf(this.data.learn.course);
+	}
+	/** Open another course. Nothing is saved for it until you start doing something in it. */
+	setCourse(id) {
+		if (COURSES[id]) this.data.learn.course = id;
+	}
+	/** A course's progress, to read (empty, and unsaved, until you start it). */
+	progressOf(courseId) {
+		return this.data.learn.courses[courseId] ?? NO_PROGRESS;
+	}
+	/**
+	 * Every course, the one used last first; courses not started yet after them,
+	 * in the order they're offered.
+	 */
+	get courses() {
+		const saved = this.data.learn.courses;
+		const started = COURSE_LIST.filter((c) => saved[c.id]).sort((a, b) => lastUsed(saved[b.id]) - lastUsed(saved[a.id]));
+		return [...started, ...COURSE_LIST.filter((c) => !saved[c.id])];
+	}
+	/** A course's progress, to change: made the first time it's needed, and marked as used now. */
+	#progress(courseId) {
+		const p = (this.data.learn.courses[courseId] ??= emptyProgress());
+		p.last = Date.now();
+		return p;
+	}
 	/** First time an item is shown: it joins the review boxes, due tomorrow. */
-	meetItem(id) {
-		this.data.learn.items[id] ??= { b: 0, due: addDays(this.today, 1) };
+	meetItem(courseId, id) {
+		this.#progress(courseId).items[id] ??= { b: 0, due: addDays(this.today, 1) };
 	}
 	/** A first-try answer moves an item up a box (and further out); a miss sends it back. */
-	gradeItem(id, ok, intervals) {
-		const r = (this.data.learn.items[id] ??= { b: 0, due: this.today });
+	gradeItem(courseId, id, ok, intervals) {
+		const r = (this.#progress(courseId).items[id] ??= { b: 0, due: this.today });
 		r.b = ok ? Math.min(r.b + 1, intervals.length - 1) : 0;
 		r.due = addDays(this.today, ok ? intervals[r.b] : 0);
 	}
-	finishLesson(id) {
-		this.data.learn.done[id] ??= this.today;
-		this.#learnedToday();
+	finishLesson(courseId, id) {
+		this.#progress(courseId).done[id] ??= this.today;
+		this.#learnedToday(courseId);
 	}
-	passCheckpoint(unitId) {
-		this.data.learn.tests[unitId] ??= this.today;
-		this.#learnedToday();
+	passCheckpoint(courseId, unitId) {
+		this.#progress(courseId).tests[unitId] ??= this.today;
+		this.#learnedToday(courseId);
 	}
-	finishPractice() {
-		this.#learnedToday();
+	finishPractice(courseId) {
+		this.#learnedToday(courseId);
 	}
-	#learnedToday() {
-		const d = this.data.learn.days;
+	#learnedToday(courseId) {
+		const d = this.#progress(courseId).days;
 		d[this.today] = (d[this.today] ?? 0) + 1;
 	}
-	/** Days in a row with at least one session. Today counts once you've done one. */
-	get learnStreak() {
-		const d = this.data.learn.days;
+	/** Days in a row with at least one session in a course. Today counts once you've done one. */
+	streakIn(courseId) {
+		const d = this.progressOf(courseId).days;
 		let key = d[this.today] ? this.today : addDays(this.today, -1);
 		let n = 0;
 		while (d[key]) {

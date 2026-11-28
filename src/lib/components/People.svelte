@@ -1,21 +1,23 @@
 <script module>
 	import { t, plural, ago } from '#lib/i18n.svelte.js';
-	import { LESSON } from '#lib/learn/course.js';
+	import { courseOf } from '#lib/learn/courses/index.js';
 	import { moodLabel } from './MoodPicker.svelte';
 	import { MOOD_ACCENT } from '#lib/hub.svelte.js';
 
 	/** The colour someone wears: today's mood, or plain grey before they've said. */
 	export const tone = (p) => (p.mood ? MOOD_ACCENT[p.mood] : 'none');
 
-	/** One line about someone: when they were here, how their day is, and their Serbian. */
+	/** One line about someone: when they were here, how their day is, and the language they're learning. */
 	export function about(p) {
 		const parts = [];
+		const course = courseOf(p.course);
+		const name = course.t(course.name);
 		if (p.active) parts.push(t('here now'));
 		else if (p.seen) parts.push(t('seen {ago}', { ago: ago(p.seen) }));
 		parts.push(p.mood ? t('feeling {mood} today', { mood: moodLabel(p.mood) }) : t('no mood yet today'));
-		if (p.streak >= 2) parts.push(t('{n} {days} of serbian in a row', { n: p.streak, days: plural(p.streak, 'day', 'days') }));
-		else if (p.learnedToday) parts.push(t('learned serbian today'));
-		else if (p.lesson && p.lessons) parts.push(t('learning: {lesson}', { lesson: t(LESSON[p.lesson]?.title ?? '') }));
+		if (p.streak >= 2) parts.push(t('{n} {days} of {course} in a row', { n: p.streak, days: plural(p.streak, 'day', 'days'), course: name }));
+		else if (p.learnedToday) parts.push(t('learned {course} today', { course: name }));
+		else if (p.lesson && p.lessons) parts.push(t('learning: {lesson}', { lesson: course.t(course.lesson[p.lesson]?.title ?? '') }));
 		return parts.join(', ');
 	}
 </script>
