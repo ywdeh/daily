@@ -128,7 +128,7 @@
 	}
 </script>
 
-<svelte:head><title>{t('Settings')}</title></svelte:head>
+<svelte:head><title>{t('Settings').toLowerCase()}</title></svelte:head>
 
 <header class="hero">
 	<p class="kicker">{guest ? t('Everything stays in this browser only') : t('Changes save on their own')}</p>

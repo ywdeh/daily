@@ -27,7 +27,7 @@
 	};
 </script>
 
-<svelte:head><title>{t('Sign in')}</title></svelte:head>
+<svelte:head><title>{t('Sign in').toLowerCase()}</title></svelte:head>
 
 <main>
 	{#key shakeKey}

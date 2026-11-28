@@ -214,7 +214,7 @@
 	}
 </script>
 
-<svelte:head><title>{t('Today')}</title></svelte:head>
+<svelte:head><title>{t('Today').toLowerCase()}</title></svelte:head>
 <svelte:window onkeydown={onKeydown} />
 
 <header class="hero">

@@ -109,7 +109,7 @@
 	const studiedToday = $derived(hub.people.filter((p) => p.learnedToday).map((p) => p.name));
 </script>
 
-<svelte:head><title>{t('Learn')}</title></svelte:head>
+<svelte:head><title>{t('Learn').toLowerCase()}</title></svelte:head>
 
 {#if session}
 	{#key session.key}

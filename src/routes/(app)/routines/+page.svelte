@@ -88,7 +88,7 @@
 		`${formatShort(h.key)}: ${h.s === 'done' ? t('done') : h.s === 'missed' ? t('missed') : h.s === 'pending' ? t('today') : t('not scheduled')}`;
 </script>
 
-<svelte:head><title>{t('Routines')}</title></svelte:head>
+<svelte:head><title>{t('Routines').toLowerCase()}</title></svelte:head>
 
 <header class="hero">
 	<p class="kicker tabular">{kicker}</p>
