@@ -6,6 +6,7 @@
 	import { toast } from '#lib/toasts.svelte.js';
 	import { t, i18n } from '#lib/i18n.svelte.js';
 	import { glossed } from '#lib/learn/words.js';
+	import { sfx } from '#lib/sfx.js';
 
 	/** A meaning in the interface language. The Cyrillic unit's Latin readings stay as they are. */
 	const mean = (item, text = item.en) => (item.read ? text : t(text));
@@ -54,8 +55,11 @@
 	const step = $derived(queue[pos]);
 	const progress = $derived(finished ? 1 : pos / queue.length);
 
-	// ---- Hearing it: a speaker beside the Serbian, and new words said on their own ----
+	// ---- Hearing it: a speaker beside the Serbian, new words said on their own, and small
+	// sounds for right, wrong and done. The one speaker switch in the bar mutes all of it. ----
 	const sound = $derived(hub.data.settings.sound);
+	/** @param {keyof typeof sfx} name */
+	const play = (name) => sound && sfx[name]();
 	let saying = $state('');
 	async function say(text, quiet = false) {
 		saying = text;
@@ -85,16 +89,20 @@
 		return [...items].sort((a, b) => ((a.id.length * 31 + seed) % 7) - ((b.id.length * 17 + seed) % 7) || a.en.localeCompare(b.en));
 	}
 	function tapLeft(id) {
-		if (!paired.includes(id)) left = id;
+		if (paired.includes(id)) return;
+		left = id;
+		play('tap');
 	}
 	function tapRight(id) {
 		if (!left || paired.includes(id)) return;
 		if (left === id) {
 			paired = [...paired, id];
 			left = null;
+			play('pair');
 			if (paired.length === (step.items?.length ?? 0)) setTimeout(next, 300);
 		} else {
 			miss = id;
+			play('wrong');
 			setTimeout(() => (miss = null), 420);
 		}
 	}
@@ -102,6 +110,7 @@
 	function grade(result, answer) {
 		feedback = { result, answer };
 		const ok = result !== 'wrong';
+		play(ok ? 'right' : 'wrong');
 		const first = !step.again;
 		if (first) {
 			asked++;
@@ -134,13 +143,16 @@
 	}
 	function placeTile(i) {
 		if (feedback || usedTiles.includes(i)) return;
+		if (i >= step.tiles.length) return;
 		usedTiles = [...usedTiles, i];
 		built = [...built, step.tiles[i]];
+		play('tap');
 	}
 	function removeTile(k) {
 		if (feedback) return;
 		usedTiles = usedTiles.filter((_, j) => j !== k);
 		built = built.filter((_, j) => j !== k);
+		play('tap');
 	}
 
 	function next() {
@@ -157,6 +169,7 @@
 		}
 		finished = true;
 		passed = !testing || right / Math.max(1, asked) >= PASS;
+		play(passed ? 'done' : 'nearly');
 		oncomplete({ right, total: asked, passed });
 	}
 
@@ -212,7 +225,7 @@
 
 	// The whole lesson works from the keyboard. Space or Enter always moves forward:
 	// start, got it, check, continue. Numbers pick answers, place tiles and pair words;
-	// R says the word again; V turns the voice on or off; typing goes straight into
+	// R says the word again; V turns the sound on or off; typing goes straight into
 	// the answer field. Caught first, so the page's shortcuts don't fire mid-lesson.
 	function onKey(e) {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -311,9 +324,9 @@
 			class:on={sound}
 			onclick={toggleSound}
 			aria-pressed={sound}
-			aria-label={t('Say new words out loud')}
+			aria-label={t('Sound')}
 			data-key="v"
-			data-tip={sound ? t('Words are said out loud') : t('Words are not said out loud')}
+			data-tip={sound ? t('Sound on: words and effects') : t('Sound off')}
 		><Icon name={sound ? 'sound' : 'mute'} /></button>
 	</div>
 
