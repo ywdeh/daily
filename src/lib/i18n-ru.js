@@ -228,7 +228,7 @@ export const RU = {
 	'Type in Serbian': 'Напишите по-сербски',
 	'Your answer': 'Ваш ответ',
 	Check: 'Проверить',
-	'Or type c, s, z or dj, it still counts': 'Или пишите c, s, z или dj, это тоже засчитается',
+	'Or press c, s, z or d again for the next one. Plain letters count too': 'Или нажмите c, s, z или d ещё раз, чтобы получить следующую. Простые буквы тоже засчитываются',
 	'Insert {letter}': 'Вставить {letter}',
 	'Put it together in Serbian': 'Соберите фразу по-сербски',
 	'Tap the words in order': 'Нажимайте на слова по порядку',

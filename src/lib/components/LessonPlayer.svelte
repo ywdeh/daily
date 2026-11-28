@@ -175,6 +175,28 @@
 		requestAnimationFrame(() => field?.setSelectionRange(start + 1, start + 1));
 	}
 
+	/**
+	 * Pressing a letter again right after it turns it into the next one, in the order of
+	 * the buttons: c, č, ć, then c again; s, š; z, ž; d, đ. No answer in the course has
+	 * any of these doubled, so nothing is lost.
+	 */
+	const CYCLE = { c: ['c', 'č', 'ć'], s: ['s', 'š'], z: ['z', 'ž'], d: ['d', 'đ'] };
+	/** @param {KeyboardEvent} e */
+	function cycleLetter(e) {
+		if (!field || feedback || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+		const ring = CYCLE[e.key.toLowerCase()];
+		const at = field.selectionStart ?? typed.length;
+		if (!ring || at !== field.selectionEnd || at === 0) return;
+		const before = typed[at - 1];
+		const i = ring.indexOf(before.toLowerCase());
+		if (i < 0) return;
+		e.preventDefault();
+		let next = ring[(i + 1) % ring.length];
+		if (before !== before.toLowerCase()) next = next.toUpperCase();
+		typed = typed.slice(0, at - 1) + next + typed.slice(at);
+		requestAnimationFrame(() => field?.setSelectionRange(at, at));
+	}
+
 	// Number keys: 1 to 9, then 0 for the tenth.
 	const keyFor = (n) => (n === 10 ? '0' : String(n));
 	const numberOf = (k) => (k === '0' ? 10 : +k);
@@ -376,6 +398,7 @@
 							bind:value={typed}
 							readonly={!!feedback}
 							bind:this={field}
+							onkeydown={cycleLetter}
 							use:grabFocus
 							aria-label={t('Your answer')}
 						/>
@@ -387,7 +410,7 @@
 							{#each SPECIAL as ch}
 								<button class="letter keep" type="button" disabled={!!feedback} onmousedown={(e) => e.preventDefault()} onclick={() => insert(ch)} aria-label={t('Insert {letter}', { letter: ch })}>{ch}</button>
 							{/each}
-							<span class="hint subtle">{t('Or type c, s, z or dj, it still counts')}</span>
+							<span class="hint subtle">{t('Or press c, s, z or d again for the next one. Plain letters count too')}</span>
 						</div>
 					{/if}
 
