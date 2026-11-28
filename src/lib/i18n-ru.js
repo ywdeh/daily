@@ -269,4 +269,6 @@ export const RU = {
 	"Start over": "Начать заново",
 	"Serbian": "Сербский",
 	"A little every day": "Понемногу каждый день",
+	"About": "О приложении",
+	"Version": "Версия",
 };

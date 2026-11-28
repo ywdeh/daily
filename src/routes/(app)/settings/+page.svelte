@@ -6,7 +6,25 @@
 	import { glide } from '#lib/glide.js';
 	import { toast } from '#lib/toasts.svelte.js';
 	import { todayKey } from '#lib/dates.js';
-	import { t, LANGS } from '#lib/i18n.svelte.js';
+	import { t, LANGS, locale } from '#lib/i18n.svelte.js';
+
+	/**
+	 * When this version went live (the build), in the interface language and your own
+	 * time zone. The server doesn't know your time zone, so the time joins once the page
+	 * is running here.
+	 */
+	let here = $state(false);
+	$effect(() => {
+		here = true;
+	});
+	const updated = $derived(
+		new Date(__BUILT_AT__).toLocaleString(locale(), {
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric',
+			...(here ? { hour: '2-digit', minute: '2-digit' } : {})
+		})
+	);
 
 	const hub = getHub();
 	const guest = $derived(hub.account.guest);
@@ -241,6 +259,15 @@
 					<HoldButton icon="trash" tone="danger" label={t('Hold to clear all data')} onhold={startClear} />
 				{/if}
 			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<h2 class="section-title">{t('About')}</h2>
+
+		<div class="field">
+			<span class="field-name">{t('Version')}</span>
+			<span class="value"><span class="tabular">{__APP_VERSION__}</span>; {updated}</span>
 		</div>
 	</section>
 </div>
