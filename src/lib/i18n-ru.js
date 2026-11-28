@@ -135,7 +135,9 @@ export const RU = {
 	'New name': 'Новое имя',
 	'New name, also used to sign in': 'Новое имя, оно же для входа',
 	'Change name': 'Сменить имя',
-	'Hold to change name': 'Удерживайте, чтобы сменить имя',
+	// Hold buttons: "держите" rather than "удерживайте", like "Держите дальше", and short
+	// enough that the name row's two buttons stay on one line.
+	'Hold to change name': 'Держите, чтобы сменить имя',
 	'Keep holding': 'Держите дальше',
 	'You now sign in as {name}': 'Теперь вы входите как {name}',
 	Appearance: 'Оформление',
@@ -152,9 +154,8 @@ export const RU = {
 	Petal: 'Лепесток',
 	Wheat: 'Пшеница',
 	Iris: 'Ирис',
-	Account: 'Аккаунт',
 	'Everything stays in this browser only': 'Всё хранится только в этом браузере',
-	'Hold to sign out': 'Удерживайте, чтобы выйти',
+	'Hold to sign out': 'Держите, чтобы выйти',
 	'Access code': 'Код доступа',
 	'Current access code': 'Текущий код доступа',
 	'New, 4+ characters': 'Новый, от 4 символов',
@@ -163,7 +164,7 @@ export const RU = {
 	Shortcuts: 'Клавиши',
 	'Access code to delete all data': 'Код доступа, чтобы удалить все данные',
 	'Delete everything': 'Удалить всё',
-	'Hold to clear all data': 'Удерживайте, чтобы удалить все данные',
+	'Hold to clear all data': 'Держите, чтобы удалить все данные',
 	'All guest data cleared': 'Все гостевые данные удалены',
 	'All data cleared': 'Все данные удалены',
 
