@@ -71,8 +71,10 @@
 			const top = Math.min(innerHeight - height - 96, Math.max(12, room_below ? y - 30 : y - height + 40));
 			bubble.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
 			bubble.dataset.side = left_side ? 'left' : 'right';
-			// Its tail points at the wisp: level with it, kept clear of the rounded corners.
-			bubble.style.setProperty('--tail', `${Math.min(height - 26, Math.max(26, wisp.y - top)).toFixed(1)}px`);
+			// Its tail points at the wisp: level with it, its whole base (14px either way) kept
+			// on the straight side, clear of the rounded corners (22px).
+			const clear_of_corners = 22 + 14;
+			bubble.style.setProperty('--tail', `${Math.min(height - clear_of_corners, Math.max(clear_of_corners, wisp.y - top)).toFixed(1)}px`);
 		});
 		return () => cancelAnimationFrame(frame);
 	});
@@ -154,32 +156,41 @@
 		padding: var(--space_4) var(--space_2) var(--space_2);
 		border-radius: var(--radius_large);
 		background: var(--surface);
-		/* A hairline edge, which the tail carries on around itself. */
-		--edge: color-mix(in srgb, var(--text) 7%, transparent);
+		/* A hairline edge, which the tail carries on around itself. Solid, not see-through,
+		   so where the tail's edge meets this one nothing shows twice as dark. */
+		--edge: color-mix(in srgb, var(--text) 7%, var(--background));
 		box-shadow: 0 0 0 2px var(--edge), var(--shadow);
 		animation: appear var(--base) var(--ease) both;
 	}
-	/* The tail, on the side the wisp is, level with it. */
-	.bubble::before {
+	/* The tail, on the side the wisp is, level with it: one curve that leaves the side
+	   smoothly and narrows to a rounded tip; ::before is its edge, ::after its fill, which
+	   covers the bubble's edge where they join. Drawn pointing right; flipped for the left. */
+	.bubble::before,
+	.bubble::after {
 		content: '';
 		position: absolute;
-		top: calc(var(--tail, 40px) - 8px);
-		width: 16px;
-		height: 16px;
-		border-radius: 3px;
-		background: inherit;
-		rotate: 45deg;
+		top: calc(var(--tail, 40px) - 14px);
+		width: 18px;
+		height: 28px;
+		mask-size: 100% 100%;
+	}
+	.bubble::before {
+		background: var(--edge);
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 28'%3E%3Cpath d='M0 0C0 7 8 11 13 13Q15 14 13 15C8 17 0 21 0 28' fill='none' stroke='black' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E");
+	}
+	.bubble::after {
+		background: var(--surface);
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 28'%3E%3Cpath d='M0 0C0 7 8 11 13 13Q15 14 13 15C8 17 0 21 0 28Z'/%3E%3C/svg%3E");
 	}
 	/* data-side changes as it follows the wisp: kept global, or the one not in the markup goes. */
-	.bubble:global([data-side='left'])::before {
-		right: -8px;
-		border-top: 2px solid var(--edge);
-		border-right: 2px solid var(--edge);
+	.bubble:global([data-side='left'])::before,
+	.bubble:global([data-side='left'])::after {
+		left: 100%;
 	}
-	.bubble:global([data-side='right'])::before {
-		left: -8px;
-		border-bottom: 2px solid var(--edge);
-		border-left: 2px solid var(--edge);
+	.bubble:global([data-side='right'])::before,
+	.bubble:global([data-side='right'])::after {
+		right: 100%;
+		scale: -1 1;
 	}
 	/* The ✕ sits in the top corner and the words flow around it, a little way off. */
 	.done {

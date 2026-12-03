@@ -111,10 +111,9 @@ export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, dark,
 }
 
 /**
- * Its light along the way it just went: a soft line, widest and brightest at the wisp and
- * thinning out behind. Drawn as a few strokes, each over a shorter, newer stretch of the
- * path and a little wider, so where they all overlap (by the wisp) it's fullest. One stroke
- * per layer, so the line never beads where segments meet.
+ * Its light along the way it just went, like a comet's: one smooth shape, widest and
+ * brightest at the wisp and narrowing to nothing behind, fading as it goes. A soft wide
+ * glow and a brighter core inside it, each a single outline, so it never beads or steps.
  */
 function draw_streak(ctx, path, color, strength, glow, dark) {
 	if (path.length < 3) return;
@@ -122,28 +121,80 @@ function draw_streak(ctx, path, color, strength, glow, dark) {
 	for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
 	if (length < 6) return;
 	const show = Math.min(1, (length - 6) / 40);
-	const layers = 6;
 	const base = 2.5 + glow * 3;
+	const alpha = strength * show;
+	// One point a frame is coarse enough to show as kinks: made into a fine smooth curve first.
+	path = smooth_path(path, 5);
 	ctx.save();
-	ctx.lineCap = 'round';
-	ctx.lineJoin = 'round';
-	ctx.shadowColor = rgba(color, 0.7 * strength * show);
+	ctx.shadowColor = rgba(color, 0.6 * alpha);
 	ctx.shadowBlur = 18;
-	for (let k = 0; k < layers; k++) {
-		const from = Math.floor((path.length - 1) * (k / layers));
-		ctx.strokeStyle = rgba(k === 0 && dark ? whiten(color, 0.6) : color, (dark ? 0.16 : 0.12) * strength * show);
-		ctx.lineWidth = base * (0.6 + k * 0.55);
-		ctx.beginPath();
-		ctx.moveTo(path[from].x, path[from].y);
-		// Through the midpoints, so the bends are curves, not corners.
-		for (let i = from + 1; i < path.length - 1; i++) {
-			ctx.quadraticCurveTo(path[i].x, path[i].y, (path[i].x + path[i + 1].x) / 2, (path[i].y + path[i + 1].y) / 2);
-		}
-		const end = path[path.length - 1];
-		ctx.lineTo(end.x, end.y);
-		ctx.stroke();
-	}
+	tapered(ctx, path, base * 2.3, color, (dark ? 0.28 : 0.2) * alpha);
+	ctx.shadowBlur = 6;
+	tapered(ctx, path, base * 0.6, dark ? whiten(color, 0.6) : color, (dark ? 0.6 : 0.4) * alpha);
 	ctx.restore();
+}
+
+/** A smooth curve through `points` (Catmull-Rom), with `between` more points in each gap. */
+function smooth_path(points, between) {
+	const out = [];
+	const n = points.length;
+	for (let i = 0; i < n - 1; i++) {
+		const p0 = points[Math.max(0, i - 1)];
+		const p1 = points[i];
+		const p2 = points[i + 1];
+		const p3 = points[Math.min(n - 1, i + 2)];
+		for (let s = 0; s < between; s++) {
+			const t = s / between;
+			const t2 = t * t;
+			const t3 = t2 * t;
+			const at = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+			out.push({ x: at(p0.x, p1.x, p2.x, p3.x), y: at(p0.y, p1.y, p2.y, p3.y) });
+		}
+	}
+	out.push(points[n - 1]);
+	return out;
+}
+
+/**
+ * Fills a shape along `path` (oldest first): `half` wide either side at its newest end,
+ * rounded off there, narrowing smoothly to a point at its oldest, and fading out that way.
+ */
+function tapered(ctx, path, half, rgb, alpha) {
+	const n = path.length;
+	const left = [];
+	const right = [];
+	let heading = 0;
+	for (let i = 0; i < n; i++) {
+		// Which way the path runs here, over a few points either side: it wobbles point to
+		// point, and the outline shouldn't.
+		const a = path[Math.max(0, i - 6)];
+		const b = path[Math.min(n - 1, i + 6)];
+		const dx = b.x - a.x;
+		const dy = b.y - a.y;
+		const run = Math.hypot(dx, dy) || 1;
+		const nx = -dy / run;
+		const ny = dx / run;
+		if (i === n - 1) heading = Math.atan2(dy, dx);
+		const t = i / (n - 1);
+		const w = half * Math.pow(t, 1.3);
+		left.push({ x: path[i].x + nx * w, y: path[i].y + ny * w });
+		right.push({ x: path[i].x - nx * w, y: path[i].y - ny * w });
+	}
+	const tail = path[0];
+	const head = path[n - 1];
+	const gradient = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+	gradient.addColorStop(0, rgba(rgb, 0));
+	gradient.addColorStop(0.55, rgba(rgb, alpha * 0.45));
+	gradient.addColorStop(1, rgba(rgb, alpha));
+	ctx.fillStyle = gradient;
+	ctx.beginPath();
+	ctx.moveTo(tail.x, tail.y);
+	for (let i = 1; i < n; i++) ctx.lineTo(left[i].x, left[i].y);
+	// Round over the front, from one side to the other.
+	ctx.arc(head.x, head.y, half, heading + Math.PI / 2, heading - Math.PI / 2, true);
+	for (let i = n - 2; i > 0; i--) ctx.lineTo(right[i].x, right[i].y);
+	ctx.closePath();
+	ctx.fill();
 }
 
 /** Two small dark ovals on the core, looking where it looks; squeezed, they're > <. */
