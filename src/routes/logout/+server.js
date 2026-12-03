@@ -1,8 +1,8 @@
 import { redirect } from '@sveltejs/kit';
-import { SESSION_COOKIE, destroySession } from '#lib/server/store.js';
+import { session_cookie, end_session } from '#lib/server/accounts.js';
 
 export async function POST({ cookies }) {
-	await destroySession(cookies.get(SESSION_COOKIE));
-	cookies.delete(SESSION_COOKIE, { path: '/' });
+	await end_session(cookies.get(session_cookie));
+	cookies.delete(session_cookie, { path: '/' });
 	redirect(303, '/access');
 }

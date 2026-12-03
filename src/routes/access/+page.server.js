@@ -1,57 +1,36 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
-import {
-	GUEST,
-	SESSION_COOKIE,
-	SESSION_MAX_AGE,
-	clearMisses,
-	createSession,
-	findAccount,
-	isGuest,
-	lockoutMs,
-	recordMiss,
-	verifyPassword
-} from '#lib/server/store.js';
+import { session_cookie, session_max_age, create_session, sign_in } from '#lib/server/accounts.js';
+import { lockout_ms, record_miss, clear_misses } from '#lib/server/throttle.js';
 
-export function load({ locals }) {
+// Before signing in there's no saved language yet: the browser's, if it's Russian.
+export function load({ locals, request }) {
 	if (locals.account) redirect(303, '/');
-}
-
-async function startSession(cookies, id) {
-	cookies.set(SESSION_COOKIE, await createSession(id), {
-		path: '/',
-		httpOnly: true,
-		sameSite: 'strict',
-		secure: !dev,
-		maxAge: SESSION_MAX_AGE
-	});
+	return { language: /^ru\b/i.test(request.headers.get('accept-language') ?? '') ? 'ru' : 'en' };
 }
 
 export const actions = {
-	login: async ({ request, cookies, getClientAddress }) => {
+	default: async ({ request, cookies, getClientAddress }) => {
 		const ip = getClientAddress();
-		const wait = await lockoutMs(ip);
-		if (wait) return fail(429, { error: `Too many attempts, try again in ${Math.ceil(wait / 1000)}s` });
+		const wait = await lockout_ms(ip);
+		// Errors in English, with what goes in them: the page says them in its language.
+		if (wait) return fail(429, { error: 'too many tries, wait {seconds}s', seconds: Math.ceil(wait / 1000) });
 
 		const form = await request.formData();
-		const name = String(form.get('who') ?? '');
-		const id = await findAccount(name);
-		if (id && isGuest(id)) {
-			await startSession(cookies, id);
-			redirect(303, '/');
+		const name = String(form.get('name') ?? '');
+		const account_id = await sign_in(name, String(form.get('code') ?? ''));
+		if (!account_id) {
+			await record_miss(ip);
+			return fail(401, { error: 'name or code doesn’t match', name });
 		}
-		if (!(await verifyPassword(id, String(form.get('code') ?? '')))) {
-			await recordMiss(ip);
-			return fail(401, { error: 'name or access code doesn’t match', name });
-		}
-		await clearMisses(ip);
-		await startSession(cookies, id);
-		redirect(303, '/');
-	},
-
-	// Stores nothing: the cookie just says "guest", and the hub lives in this browser.
-	guest: async ({ cookies }) => {
-		await startSession(cookies, GUEST);
+		await clear_misses(ip);
+		cookies.set(session_cookie, await create_session(account_id), {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'strict',
+			secure: !dev,
+			maxAge: session_max_age
+		});
 		redirect(303, '/');
 	}
 };

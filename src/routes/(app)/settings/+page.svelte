@@ -1,419 +1,84 @@
 <script>
-	import Icon from '#lib/components/Icon.svelte';
-	import HoldButton from '#lib/components/HoldButton.svelte';
-	import PillField from '#lib/components/PillField.svelte';
-	import { getHub } from '#lib/hub.svelte.js';
-	import { glide } from '#lib/glide.js';
-	import { toast } from '#lib/toasts.svelte.js';
-	import { todayKey } from '#lib/dates.js';
-	import { sfx, setSfx } from '#lib/sfx.js';
-	import { t, ago, LANGS, locale } from '#lib/i18n.svelte.js';
+	import ChoiceRow from '#lib/ui/choice_row.svelte';
+	import HoldButton from '#lib/ui/hold_button.svelte';
+	import { get_app } from '#lib/state/app_state.svelte.js';
+	import { time_ago } from '#lib/state/dates.js';
+	import { t } from '#lib/ui/words.svelte.js';
 
-	/**
-	 * When this version went live (the build), in the interface language, and how long
-	 * ago that was. How long ago depends on the clock here, so it joins once the page is
-	 * running in your browser, and keeps counting while you look.
-	 */
-	let now = $state(0);
+	let { data } = $props();
+	const app = get_app();
+	const settings = app.data.settings;
+	/** @type {HTMLFormElement | undefined} */
+	let form = $state();
+	// How long since this build, kept current while the page is open.
+	let now = $state(Date.now());
+	const updated = $derived(time_ago(new Date(__built_at__), now));
 	$effect(() => {
-		now = Date.now();
 		const timer = setInterval(() => (now = Date.now()), 30_000);
 		return () => clearInterval(timer);
 	});
-	/** 28 november, 2026 (30m ago) */
-	const updated = $derived.by(() => {
-		const at = new Date(__BUILT_AT__);
-		const part = Object.fromEntries(
-			new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(at).map((p) => [p.type, p.value])
-		);
-		const date = `${part.day} ${part.month}, ${part.year}`.toLowerCase();
-		if (!now) return date;
-		return `${date} (${ago(at.getTime(), now)})`;
-	});
 
-	const hub = getHub();
-	const guest = $derived(hub.account.guest);
-
-	const THEMES = [
-		{ v: 'system', l: 'match device' },
-		{ v: 'dark', l: 'night' },
-		{ v: 'light', l: 'day' }
-	];
-	const ACCENTS = [
-		{ v: 'mood', l: 'dynamic' }, // follows the time of day
-		{ v: 'sage', l: 'sage' },
-		{ v: 'lichen', l: 'lichen' },
-		{ v: 'petal', l: 'petal' },
-		{ v: 'wheat', l: 'wheat' },
-		{ v: 'iris', l: 'iris' }
-	];
-
-	// ---- Name: it's also what you sign in with, so it takes a hold to change ----
-	let rename = $state({ open: false, value: '', error: '', busy: false, width: 0 });
-	const closeRename = () => (rename = { open: false, value: '', error: '', busy: false, width: 0 });
-	async function saveName() {
-		const typed = rename.value.trim();
-		if (typed.toLowerCase() === hub.account.name) {
-			hub.data.settings.name = typed; // only the casing changed
-			return closeRename();
-		}
-		rename.busy = true;
-		const res = await fetch('/api/name', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ name: typed })
-		}).catch(() => null);
-		const body = await res?.json().catch(() => ({}));
-		rename.busy = false;
-		if (res?.ok) {
-			hub.account.name = body.name;
-			hub.data.settings.name = typed;
-			closeRename();
-			toast(t('you now sign in as {name}', { name: body.name }));
-		} else {
-			rename.value = '';
-			rename.error = t(body?.error ?? 'couldn’t reach the hub, try again');
-		}
-	}
-
-	// ---- Access code ----
-	let pw = $state({ current: '', next: '', error: '', busy: false });
-	async function changePassword(e) {
-		e.preventDefault();
-		pw.busy = true;
-		pw.error = '';
-		const res = await fetch('/api/password', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ current: pw.current, next: pw.next })
-		}).catch(() => null);
-		pw.busy = false;
-		if (res?.ok) {
-			toast(t('access code changed to {code}', { code: pw.next }));
-			pw.current = pw.next = '';
-		} else {
-			pw.error = t((await res?.json().catch(() => ({})))?.error ?? 'something went wrong');
-		}
-	}
-
-	// ---- Sign out: a hold too, then the form goes ----
-	/** @type {HTMLFormElement | undefined} */
-	let signOutForm = $state();
-	const signOut = () => hub.flush().finally(() => signOutForm?.submit());
-
-	// ---- Clear everything: the hold is "are you sure", the access code is "is it you" ----
-	let clear = $state({ open: false, value: '', error: '', busy: false, width: 0 });
-	const closeClear = () => (clear = { open: false, value: '', error: '', busy: false, width: 0 });
-	function startClear(width) {
-		if (guest) {
-			hub.clearLocal();
-			toast(t('all guest data cleared'));
-		} else clear = { ...clear, open: true, width };
-	}
-	async function confirmClear() {
-		clear.busy = true;
-		const err = await hub.clearAll(clear.value);
-		clear.busy = false;
-		if (err) {
-			clear.value = '';
-			clear.error = t(err);
-		} else {
-			closeClear();
-			toast(t('all data cleared'));
-		}
-	}
-
-	function exportData() {
-		const blob = new Blob([JSON.stringify($state.snapshot(hub.data), null, 2)], { type: 'application/json' });
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = `hub-backup-${todayKey()}.json`;
-		a.click();
-		URL.revokeObjectURL(a.href);
+	async function sign_out() {
+		await app.save_now();
+		form?.submit();
 	}
 </script>
 
 <svelte:head><title>{t('settings')}</title></svelte:head>
 
-<header class="hero">
-	{#if guest}<p class="kicker">{t('everything stays in this browser only')}</p>{/if}
-	<h1 class="headline">{t('settings')}</h1>
-</header>
-
-<div class="groups">
-	<section class="section">
-		<h2 class="section-title">{t('profile')}</h2>
-
-		<div class="field">
-			<span class="field-name">{t('name')}</span>
-			<div class="field-value">
-				<span class="value">{hub.data.settings.name}</span>
-				{#if rename.open}
-					<PillField
-						bind:value={rename.value}
-						bind:error={rename.error}
-						width={rename.width}
-						placeholder={t('new name')}
-						label={t('new name, also used to sign in')}
-						icon="check"
-						tip={t('change name')}
-						busy={rename.busy}
-						maxlength={40}
-						filter={(s) => s.replace(/[^a-zA-Z0-9]/g, '')}
-						onsubmit={saveName}
-						oncancel={closeRename}
-					/>
-				{:else}
-					{#if !guest}
-						<HoldButton icon="edit" label={t('hold to change name')} onhold={(w) => (rename = { ...rename, open: true, width: w })} />
-					{/if}
-					<!-- Who you are and leaving as them, together: your name is shown only here. -->
-					<form method="POST" action="/logout" bind:this={signOutForm} onsubmit={(e) => e.preventDefault()}>
-						<HoldButton icon="logout" label={t('hold to sign out')} onhold={signOut} />
-					</form>
-				{/if}
-			</div>
-		</div>
-
-		{#if !guest}
-			<div class="field">
-				<span class="field-name">{t('access code')}</span>
-				<div>
-					<form class="field-value" onsubmit={changePassword}>
-						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="input code" placeholder={t('current code')} spellcheck="false" bind:value={pw.current} aria-label={t('current access code')} />
-						<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="input code" placeholder={t('new, 4+ characters')} spellcheck="false" bind:value={pw.next} aria-label={t('new access code')} />
-						<button class="btn btn-soft" disabled={pw.busy || !pw.current || pw.next.length < 4}>{t('change')}</button>
-					</form>
-					{#if pw.error}<p class="error" role="alert">{pw.error}</p>{/if}
-				</div>
-			</div>
-		{/if}
-	</section>
-
-	<section class="section">
-		<h2 class="section-title">{t('look')}</h2>
-
-		<div class="field">
-			<span class="field-name">{t('theme')}</span>
-			<div class="segmented has-glide" role="group" aria-label={t('theme')} use:glide={'[aria-pressed="true"]'}>
-				{#each THEMES as th}
-					<button aria-pressed={hub.data.settings.theme === th.v} onclick={() => (hub.data.settings.theme = th.v)}>{t(th.l)}</button>
-				{/each}
-			</div>
-		</div>
-
-		<div class="field">
-			<span class="field-name">{t('accent')}</span>
-			<div class="swatches" role="radiogroup" aria-label={t('accent color')}>
-				{#each ACCENTS as a}
-					<button
-						class="swatch"
-						class:cycle={a.v === 'mood'}
-						data-accent={a.v === 'mood' ? hub.dayAccent : a.v}
-						role="radio"
-						aria-checked={hub.data.settings.accent === a.v}
-						onclick={() => (hub.data.settings.accent = a.v)}
-					>
-						<span class="dot"></span>{t(a.l)}
-					</button>
-				{/each}
-			</div>
-		</div>
-
-		<div class="field">
-			<span class="field-name">{t('language')}</span>
-			<div class="segmented has-glide" role="group" aria-label={t('language')} use:glide={'[aria-pressed="true"]'}>
-				{#each LANGS as l}
-					<button aria-pressed={hub.data.settings.lang === l.v} onclick={() => (hub.data.settings.lang = l.v)}>{l.l}</button>
-				{/each}
-			</div>
-		</div>
-
-		<!-- Small sounds for ticks, counts, answers and undo. Turning them on plays one, so you hear what they're like. -->
-		<div class="field">
-			<span class="field-name">{t('sounds')}</span>
-			<div class="segmented has-glide" role="group" aria-label={t('sounds')} use:glide={'[aria-pressed="true"]'}>
-				<button aria-pressed={hub.data.settings.sfx} onclick={() => ((hub.data.settings.sfx = true), setSfx(true), sfx.tick())}>{t('on')}</button>
-				<button aria-pressed={!hub.data.settings.sfx} onclick={() => (hub.data.settings.sfx = false)}>{t('off')}</button>
-			</div>
-		</div>
-	</section>
-
-	<section class="section">
-		<h2 class="section-title">{t('data')}</h2>
-
-		<div class="field">
-			<span class="field-name">{t('backup')}</span>
-			<div class="field-value">
-				<button class="btn btn-soft" onclick={exportData}><Icon name="download" />{t('download a copy')}</button>
-			</div>
-		</div>
-
-		<div class="field">
-			<span class="field-name">{t('start over')}</span>
-			<div class="field-value">
-				{#if clear.open}
-					<PillField
-						bind:value={clear.value}
-						bind:error={clear.error}
-						width={clear.width}
-						tone="danger"
-						placeholder={t('access code')}
-						label={t('access code to delete all data')}
-						icon="trash"
-						tip={t('delete everything')}
-						busy={clear.busy}
-						onsubmit={confirmClear}
-						oncancel={closeClear}
-					/>
-				{:else}
-					<HoldButton icon="trash" tone="danger" label={t('hold to clear all data')} onhold={startClear} />
-				{/if}
-			</div>
-		</div>
-	</section>
-
-	<section class="section">
-		<h2 class="section-title">{t('about')}</h2>
-
-		<div class="field">
-			<span class="field-name">{t('version')}</span>
-			<span class="value tabular">{updated}</span>
-		</div>
-
-		<div class="field">
-			<span class="field-name">{t('author')}</span>
-			<div class="field-value">
-				<!-- A button, like everything else here: opens the site in a new tab. -->
-				<button class="btn btn-soft" onclick={() => open('https://hedwy.art', '_blank', 'noopener')}>hedwy</button>
-			</div>
-		</div>
-	</section>
+<div class="settings">
+	<!-- Each language by its own name, so it can be found whichever is on. -->
+	<ChoiceRow
+		label={t('language')}
+		value={settings.language ?? 'en'}
+		options={[
+			{ value: 'en', label: 'english' },
+			{ value: 'ru', label: 'русский' }
+		]}
+		on_choose={(value) => (settings.language = value)}
+	/>
+	<ChoiceRow
+		label={t('theme')}
+		value={settings.theme}
+		options={[
+			{ value: 'system', label: t('device') },
+			{ value: 'dark', label: t('night') },
+			{ value: 'light', label: t('day') }
+		]}
+		on_choose={(value) => (settings.theme = value)}
+	/>
+	<ChoiceRow
+		label={t('sound')}
+		value={settings.sound}
+		options={[
+			{ value: true, label: t('on') },
+			{ value: false, label: t('off') }
+		]}
+		on_choose={(value) => (settings.sound = value)}
+	/>
+	<form class="row" method="POST" action="/logout" bind:this={form}>
+		<span class="label">{data.name}</span>
+		<HoldButton label={t('sign out')} tone="danger" on_hold={sign_out} />
+	</form>
+	<p class="row updated"><span class="label">{t('updated')}</span><span>{updated}</span></p>
 </div>
 
 <style>
-	.groups {
-		max-width: 920px;
+	.settings {
+		max-width: 520px;
+		margin: 0 auto;
 	}
-	/* Label on the left, the control on the right, every row the same height. */
-	.field {
-		display: grid;
-		grid-template-columns: 200px minmax(0, 1fr);
-		gap: var(--space-8);
-		align-items: center;
-		min-height: var(--control-lg);
-	}
-	.section-title + .field {
-		margin-top: var(--space-6);
-	}
-	.field + .field {
-		margin-top: var(--space-5);
-	}
-	.field-name {
-		font-size: var(--text-lg);
-		color: var(--c-text-2);
-	}
-	.field-value {
+	.row {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
-		gap: var(--space-3);
+		justify-content: space-between;
+		min-height: var(--row);
+		margin-top: var(--space_8);
 	}
-	.segmented {
-		justify-self: start;
+	.label {
+		color: var(--text_2);
 	}
-	.value {
-		margin-right: var(--space-3);
-		font-size: var(--text-lg);
-	}
-	.code {
-		width: 220px;
-	}
-	.error {
-		margin-top: var(--space-3);
-		color: var(--c-danger);
-	}
-
-	/* Accent: a button per colour, a dot of it by its name. The chosen one is tinted with
-	   its colour and its name written in exactly that colour (each button carries its own
-	   data-accent, so var(--c-accent) is its colour). */
-	.swatches {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.swatch {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		height: 52px; /* the height of every big control */
-		padding: 0 var(--space-5) 0 18px; /* the dot sits as it would in a 52px circle */
-		border-radius: var(--radius-full);
-		background: var(--c-surface);
-		color: var(--c-text-2);
-		font-weight: var(--weight-medium);
-		white-space: nowrap;
-		transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-	}
-	.swatch:hover {
-		background: var(--c-surface-hover);
-		color: var(--c-text);
-	}
-	.swatch[aria-checked='true'] {
-		background: color-mix(in srgb, var(--c-accent) 16%, var(--c-surface));
-		color: var(--c-accent);
-	}
-	.dot {
-		flex: none;
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
-		background: var(--c-accent);
-	}
-	/*
-	 * Dynamic goes round the day's colours, night to evening (see dayAccent), each resting
-	 * a moment. It's the swatch's own accent that moves, so its dot, its name and its tint
-	 * all change together.
-	 */
-	.cycle {
-		--k1: var(--plum-d);
-		--k2: var(--amber-d);
-		--k3: var(--wheat-d);
-		--k4: var(--sage-d);
-		--k5: var(--sky-d);
-		animation: day-round 10s ease-in-out infinite;
-	}
-	:global([data-theme='light']) .cycle {
-		--k1: var(--plum-l);
-		--k2: var(--amber-l);
-		--k3: var(--wheat-l);
-		--k4: var(--sage-l);
-		--k5: var(--sky-l);
-	}
-	@keyframes day-round {
-		0%, 14% { --c-accent: rgb(var(--k1)); }
-		20%, 34% { --c-accent: rgb(var(--k2)); }
-		40%, 54% { --c-accent: rgb(var(--k3)); }
-		60%, 74% { --c-accent: rgb(var(--k4)); }
-		80%, 94% { --c-accent: rgb(var(--k5)); }
-		100% { --c-accent: rgb(var(--k1)); }
-	}
-	/* Kept still: just the colour it is now. */
-	@media (prefers-reduced-motion: reduce) {
-		.cycle {
-			animation: none;
-		}
-	}
-	@container page (max-width: 760px) {
-		.field {
-			grid-template-columns: 1fr;
-			gap: var(--space-3);
-		}
-		.field + .field {
-			margin-top: var(--space-8);
-		}
-		.code {
-			width: 100%;
-		}
+	.updated {
+		color: var(--text_3);
 	}
 </style>

@@ -1,0 +1,426 @@
+@import './fonts.css';
+@import './tokens.css';
+@import './transitions.css';
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	scrollbar-gutter: stable; /* pages never shift when the scrollbar comes and goes */
+	background: var(--c-bg); /* what shows while the page fades in */
+}
+/* Loading: the page waits, hidden, until everything it draws with is in, then fades in
+   once, whole (see routes/+layout.svelte). */
+html.loading body {
+	opacity: 0;
+}
+body {
+	min-height: 100dvh;
+	font-family: var(--font);
+	font-size: var(--text-md);
+	line-height: var(--leading-normal);
+	color: var(--c-text);
+	background: var(--c-bg);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	/* The interface is for pressing, not selecting: only what you write and what you
+	   read to learn (marked .copy) can be selected. */
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color var(--dur-slow) var(--ease-out), color var(--dur-slow) var(--ease-out);
+}
+input, textarea, [contenteditable='true'], .copy {
+	-webkit-user-select: text;
+	user-select: text;
+}
+img, svg { display: block; max-width: 100%; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; }
+/* The plain arrow everywhere, like a desktop app: no hand on buttons and links, no text
+   cursor over words or in fields. Only the handles you drag show what they do. */
+*, *::before, *::after { cursor: default; }
+ul, ol { list-style: none; padding: 0; }
+a { color: inherit; text-decoration: none; }
+::placeholder { color: var(--c-text-3); }
+::selection { background: var(--c-accent-soft); color: var(--c-text); }
+* { scrollbar-width: thin; scrollbar-color: var(--c-line) transparent; }
+
+/* Keyboard focus is a tint laid over the element, never a ring around it. */
+:focus { outline: none; }
+/* :where() keeps this weightless: anything with its own shape keeps it (a pill stays a
+   pill), and only shapeless things like a bare link get the small rounding. */
+:where(:focus-visible) {
+	box-shadow: inset 0 0 0 999px var(--c-accent-soft);
+	border-radius: var(--radius-sm);
+}
+
+/* Film grain over everything. */
+body::after {
+	content: '';
+	position: fixed;
+	inset: -128px;
+	z-index: 1000;
+	pointer-events: none;
+	opacity: var(--grain-opacity);
+	background: url('/grain.png');
+	will-change: translate;
+	animation: grain 1s steps(1) infinite;
+}
+@keyframes grain {
+	0% { translate: 0; }
+	12.5% { translate: -61px 37px; }
+	25% { translate: 43px -89px; }
+	37.5% { translate: -97px -23px; }
+	50% { translate: 71px 59px; }
+	62.5% { translate: -29px 101px; }
+	75% { translate: 89px -47px; }
+	87.5% { translate: -53px -71px; }
+}
+@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+@media print { body::after { display: none; } }
+
+/* ==========================================================================
+   Page header: every tab opens the same way. A quiet line, one big title,
+   then what you can do there.
+   ========================================================================== */
+.hero { margin-bottom: var(--space-10); }
+.kicker {
+	font-size: var(--text-xl);
+	letter-spacing: var(--track-lg);
+	line-height: var(--leading-snug);
+	color: var(--c-text-2);
+}
+.headline {
+	margin-top: var(--space-2);
+	font-size: min(var(--text-2xl), 7vw);
+	font-weight: var(--weight-semibold);
+	letter-spacing: var(--track-3xl);
+	line-height: var(--leading-tight);
+	text-wrap: balance;
+}
+/* The row under the title: actions, then one plain sentence of what matters. */
+.hero-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-4) var(--space-3);
+	margin-top: var(--space-12);
+}
+.hero-note {
+	margin-left: var(--space-4);
+	color: var(--c-text-2);
+}
+.hero-note:first-child { margin-left: 0; }
+@container page (max-width: 640px) {
+	.hero { margin-bottom: var(--space-8); }
+	.kicker { font-size: var(--text-lg); }
+	.hero-bar { margin-top: var(--space-8); }
+	.hero-note { flex-basis: 100%; margin-left: 0; }
+}
+
+/* ==========================================================================
+   Sections: no boxes, no rules. Space and a quiet title give them shape.
+   ========================================================================== */
+.columns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-20) var(--space-24);
+	align-items: start;
+}
+@container page (max-width: 900px) {
+	.columns { grid-template-columns: 1fr; gap: var(--space-16); }
+}
+.section + .section { margin-top: var(--space-24); }
+.columns > .section { margin-top: 0; } /* the grid spaces them */
+.section-head { margin-bottom: var(--space-8); }
+.section-title {
+	font-size: var(--text-xl);
+	font-weight: var(--weight-semibold);
+	letter-spacing: var(--track-xl);
+	line-height: var(--leading-snug);
+}
+/* One plain sentence under a title: the useful number or hint. */
+.section-sub {
+	margin-top: var(--space-1);
+	line-height: var(--leading-snug);
+	color: var(--c-text-2);
+}
+
+.muted { color: var(--c-text-2); }
+.subtle { color: var(--c-text-3); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================
+   Lists: rows you tick, open or edit. The row lights up on hover.
+   ========================================================================== */
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	width: calc(100% + var(--space-8));
+	min-height: var(--row);
+	padding: var(--space-2) var(--space-4);
+	margin: 0 calc(var(--space-4) * -1);
+	border-radius: var(--radius-md);
+	font-size: var(--text-lg);
+	text-align: left;
+	transition: background-color var(--dur-fast) var(--ease-out);
+}
+.row:hover { background: var(--c-surface-hover); }
+/* Keyboard focus on a row, or on the name inside it, lights the whole row the same way. */
+.row:focus-visible, .row:has(> .row-title:focus-visible) { background: var(--c-surface-hover); box-shadow: none; }
+.row-title:focus-visible { box-shadow: none; }
+button.row:disabled:hover { background: none; }
+.row-title {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+	padding: var(--space-2) 0;
+	overflow-wrap: anywhere;
+	transition: color var(--dur-base) var(--ease-out);
+}
+/* Done: no strike-through, the words take a quiet tint of the accent. */
+.done .row-title { color: var(--c-accent-done); }
+/* Shown only while its row (a .row, or any list item) is hovered or focused; always on touch. */
+.on-hover { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+:is(.row, li):hover .on-hover, :is(.row, li):focus-within .on-hover, .on-hover:focus-visible { opacity: 1; }
+@media (hover: none) { .on-hover { opacity: 1; } }
+
+/* Add a row: a filled pill, its plus lined up with the checkboxes above. */
+.add {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	height: var(--control-lg);
+	margin: 0 0 var(--space-4) -20px; /* the words in it start at the page's left edge */
+	padding: 0 6px 0 20px;
+	border-radius: var(--radius-full);
+	background: var(--c-surface);
+	color: var(--c-text-3);
+	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.add:hover { background: var(--c-surface-hover); }
+.add:focus-within { color: var(--c-accent); background: var(--c-accent-field); }
+.add .inline-input { height: 100%; font-size: var(--text-md); color: var(--c-text); }
+
+.empty-line { padding: var(--space-3) 0; color: var(--c-text-3); }
+
+/* ==========================================================================
+   Buttons. All pills; three heights.
+   ========================================================================== */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	height: var(--control-lg);
+	padding: 0 var(--space-6);
+	border-radius: var(--radius-full);
+	font-size: var(--text-md);
+	font-weight: var(--weight-medium);
+	white-space: nowrap;
+	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+		transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.btn:has(> svg:first-child) { padding-left: var(--space-5); }
+.btn:active:not(:disabled) { transform: var(--press); }
+.btn:disabled { opacity: var(--dim-disabled); }
+/* Neutral at rest; the accent shows only as you act on it. */
+.btn-primary { background: var(--c-text); color: var(--c-bg); font-weight: var(--weight-semibold); }
+.btn-primary:hover:not(:disabled) { background: var(--c-accent); color: var(--c-on-accent); }
+.btn-soft { background: var(--c-surface); color: var(--c-text); }
+.btn-soft:hover:not(:disabled) { background: var(--c-surface-hover); }
+.btn-ghost { color: var(--c-text-2); }
+.btn-ghost:hover:not(:disabled) { background: var(--tint); color: var(--c-text); }
+.btn:focus-visible { box-shadow: inset 0 0 0 999px var(--tint-strong); }
+.btn-sm { height: var(--control-sm); padding: 0 var(--space-4); font-size: var(--text-sm); }
+.btn-block { width: 100%; }
+/* A count riding on a button, in the accent. */
+.btn .count { color: var(--c-accent); font-variant-numeric: tabular-nums; }
+
+.icon-btn {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: var(--control);
+	height: var(--control);
+	border-radius: var(--radius-full);
+	color: var(--c-text-3);
+	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+		transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+/* Hover tints with the button's own colour (--tint), so it sits right on any surface. */
+.icon-btn:hover { background: var(--tint); color: var(--c-text); }
+.icon-btn:focus-visible { box-shadow: none; background: var(--tint-strong); }
+.icon-btn:active { transform: var(--press-sm); }
+.icon-btn:disabled { opacity: var(--dim-disabled); pointer-events: none; }
+.icon-btn.on { background: var(--c-accent-soft); color: var(--c-accent); }
+.icon-btn.danger:hover { background: var(--c-danger-soft); color: var(--c-danger); }
+
+/* Hidden in place, so nothing beside it moves. */
+.gone { visibility: hidden; }
+
+/* ==========================================================================
+   Fields: filled pills, tinted while you type. Never an outline.
+   ========================================================================== */
+.input {
+	width: 100%;
+	height: var(--control-lg);
+	padding: 0 var(--space-5);
+	border: 0;
+	border-radius: var(--radius-full);
+	background: var(--c-surface);
+	font-size: var(--text-md);
+	transition: background-color var(--dur-fast) var(--ease-out);
+}
+.input:hover { background: var(--c-surface-hover); }
+.input:focus, .input:focus-visible { box-shadow: none; background: var(--c-accent-field); }
+.input:focus::placeholder,
+:focus-within > .inline-input::placeholder { color: color-mix(in srgb, var(--c-accent) 60%, var(--c-text-3)); }
+.label { display: block; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--c-text-2); }
+
+/* A bare field inside something that shows focus for it. */
+.inline-input {
+	flex: 1;
+	min-width: 0;
+	height: var(--control);
+	border: 0;
+	background: transparent;
+	font-size: var(--text-lg);
+	caret-color: var(--c-accent);
+	text-overflow: ellipsis; /* a hint too long for a phone ends in … instead of mid-word */
+}
+.inline-input:focus-visible { box-shadow: none; }
+
+/* ==========================================================================
+   Small parts
+   ========================================================================== */
+.chip {
+	display: inline-flex;
+	align-items: center;
+	height: 24px;
+	padding: 0 var(--space-2);
+	border-radius: var(--radius-full);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-medium);
+	white-space: nowrap;
+	background: var(--c-surface);
+	color: var(--c-text-2);
+}
+.kbd {
+	min-width: 20px;
+	padding: 1px 6px;
+	border-radius: var(--radius-xs);
+	/* Tinted from whatever it sits in, so it shows on grey, green or red alike. */
+	background: color-mix(in srgb, currentColor 14%, transparent);
+	color: color-mix(in srgb, currentColor 80%, transparent);
+	font: inherit;
+	font-size: var(--text-xs);
+	font-weight: var(--weight-semibold);
+	text-align: center;
+}
+
+/* One choice of a few, in a pill. */
+.segmented {
+	display: inline-flex;
+	gap: 2px;
+	padding: 4px;
+	border-radius: var(--radius-full);
+	background: var(--c-surface);
+}
+.segmented button {
+	height: var(--control); /* + the 4px frame = 52, the height of every big control */
+	padding: 0 var(--space-5);
+	border-radius: var(--radius-full);
+	color: var(--c-text-2);
+	white-space: nowrap;
+	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.segmented button:hover { color: var(--c-text); }
+/* The small one, for choices inside a row. */
+.segmented.sm { padding: 2px; }
+.segmented.sm button { height: var(--control-sm); padding: 0 var(--space-4); font-size: var(--text-sm); }
+.segmented button[aria-pressed='true'] { background: var(--c-surface-hover); color: var(--c-text); }
+
+/* The highlight behind a chosen item. It slides from one to the next (src/lib/glide.js
+   animates its size and place); only its colour and fading in and out are eased here. */
+.has-glide { position: relative; }
+.has-glide > :not(.glide) { position: relative; z-index: 1; }
+.glide {
+	position: absolute;
+	z-index: 0;
+	border-radius: var(--radius-full);
+	background: var(--c-surface-hover);
+	pointer-events: none;
+	transition: background-color var(--dur-slow) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.has-glide [aria-current='page'],
+.segmented.has-glide button[aria-pressed='true'],
+.cal.has-glide .d.d[aria-selected='true'] { background: transparent; }
+
+/* ==========================================================================
+   Days in a row (Today's two weeks). A day with a mood wears its colour.
+   ========================================================================== */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal .wd {
+	padding: var(--space-1) 0 var(--space-2);
+	text-align: center;
+	font-size: var(--text-sm);
+	font-weight: var(--weight-medium);
+	color: var(--c-text-3);
+}
+.cal .d {
+	position: relative;
+	aspect-ratio: 1;
+	border-radius: var(--radius-full);
+	color: var(--c-text-2);
+	white-space: nowrap;
+	transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.cal .d:hover { color: var(--c-text); background: var(--c-surface-hover); }
+.cal .d[data-accent] { color: var(--c-accent); background: var(--c-accent-soft); }
+.cal .d[data-accent]:hover { background: color-mix(in srgb, var(--c-accent) 26%, transparent); }
+.cal .d.today { font-weight: var(--weight-bold); color: var(--c-text); }
+.cal .d.today[data-accent] { color: var(--c-accent); }
+/* The day you're on: a soft neutral circle, or a solid one in its mood's colour. */
+.cal .d[aria-selected='true'] { background: color-mix(in srgb, var(--c-text) 16%, transparent); color: var(--c-text); font-weight: var(--weight-semibold); }
+.cal .d[aria-selected='true'][data-accent] { background: var(--c-accent); color: var(--c-bg); }
+.cal .glide { background: color-mix(in srgb, var(--c-text) 16%, transparent); }
+.cal .glide[data-accent] { background: var(--c-accent); }
+/* A future day with tasks planned. */
+.cal .plan {
+	position: absolute;
+	left: 50%;
+	bottom: 5px;
+	width: 4px;
+	height: 4px;
+	margin-left: -2px;
+	border-radius: 50%;
+	background: var(--c-text-2);
+}
+.cal .d[aria-selected='true'][data-accent] .plan { background: var(--c-bg); }
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+@keyframes fade-in { from { opacity: 0; } }
+/* Something you just did (a right answer, a word placed): it swells a touch and settles.
+   Use as `animation: pop var(--dur-pop) var(--ease-out)`; --pop is how big it gets
+   (small things a little more, big cards a little less). pop() in motion.js plays it from code. */
+@keyframes pop {
+	40% { transform: scale(var(--pop, 1.08)); }
+}
+@keyframes shake {
+	10%, 90% { transform: translateX(-1px); }
+	20%, 80% { transform: translateX(2px); }
+	30%, 50%, 70% { transform: translateX(-4px); }
+	40%, 60% { transform: translateX(4px); }
+}
+@keyframes spin { to { rotate: 360deg; } }
+
+.shake { animation: shake var(--dur-shake) var(--ease-in-out); }

@@ -1,0 +1,249 @@
+@import './tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html {
+	background: var(--background);
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	scrollbar-gutter: stable;
+}
+body {
+	min-height: 100dvh;
+	font-family: var(--font);
+	font-size: var(--text_normal);
+	line-height: 1.5;
+	color: var(--text);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	-webkit-tap-highlight-color: transparent;
+	/* For pressing, not selecting: only fields and what you read to learn (.copy) select. */
+	-webkit-user-select: none;
+	user-select: none;
+}
+input, textarea, [contenteditable='true'], .copy {
+	-webkit-user-select: text;
+	user-select: text;
+}
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; }
+/* The plain arrow everywhere, like a desktop app. */
+*, *::before, *::after { cursor: default; }
+ul, ol { list-style: none; padding: 0; }
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; max-width: 100%; }
+::placeholder { color: var(--text_3); }
+::selection { background: var(--accent_soft); color: var(--text); }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* Keyboard focus is a tint laid over the element, never a ring around it. */
+:focus { outline: none; }
+:where(:focus-visible) {
+	box-shadow: inset 0 0 0 999px var(--accent_soft);
+	border-radius: var(--radius_small);
+}
+
+/* Film grain over everything. */
+body::after {
+	content: '';
+	position: fixed;
+	inset: -128px;
+	z-index: 1000;
+	pointer-events: none;
+	opacity: var(--grain);
+	background: url('/grain.png');
+	will-change: translate;
+	animation: grain 1s steps(1) infinite;
+}
+@keyframes grain {
+	0% { translate: 0; }
+	12.5% { translate: -61px 37px; }
+	25% { translate: 43px -89px; }
+	37.5% { translate: -97px -23px; }
+	50% { translate: 71px 59px; }
+	62.5% { translate: -29px 101px; }
+	75% { translate: 89px -47px; }
+	87.5% { translate: -53px -71px; }
+}
+@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+
+/* Buttons: pills in three heights. Neutral at rest; the accent shows as you act on it. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space_2);
+	height: var(--control_large);
+	padding: 0 var(--space_6);
+	border-radius: var(--radius_full);
+	background: var(--surface);
+	font-weight: 500;
+	white-space: nowrap;
+	transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+.button:hover:not(:disabled) { background: var(--surface_hover); }
+.button:active:not(:disabled) { transform: var(--press); }
+.button:disabled { opacity: var(--dim); }
+.button:focus-visible { box-shadow: inset 0 0 0 999px var(--tint_strong); }
+.button.primary { background: var(--text); color: var(--background); font-weight: 600; }
+.button.primary:hover:not(:disabled) { background: var(--accent); color: var(--on_accent); }
+.button.ghost { background: none; color: var(--text_2); }
+.button.ghost:hover:not(:disabled) { background: var(--tint); color: var(--text); }
+.button .count { color: var(--accent); font-variant-numeric: tabular-nums; }
+/* On a filled button the accent's lost in the fill: the button's own colour, a little dimmer. */
+.button.primary .count { color: inherit; opacity: 0.55; }
+
+.icon_button {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: var(--control);
+	height: var(--control);
+	border-radius: var(--radius_full);
+	color: var(--text_3);
+	transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+.icon_button:hover { background: var(--tint); color: var(--text); }
+.icon_button:focus-visible { box-shadow: none; background: var(--tint_strong); }
+.icon_button:active { transform: var(--press_small); }
+.icon_button:disabled { opacity: var(--dim); pointer-events: none; }
+.icon_button.on { background: var(--accent_soft); color: var(--accent); }
+.icon_button.danger:hover { background: var(--bad_soft); color: var(--bad); }
+
+/* Fields: filled pills, tinted while you type. Never an outline. */
+.input {
+	width: 100%;
+	height: var(--control_large);
+	padding: 0 var(--space_5);
+	border: 0;
+	border-radius: var(--radius_full);
+	background: var(--surface);
+	caret-color: var(--accent);
+	transition: background-color var(--fast) var(--ease);
+}
+.input:hover { background: var(--surface_hover); }
+.input:focus, .input:focus-visible { box-shadow: none; background: var(--accent_field); }
+.input:focus::placeholder,
+:focus-within > .inline_input::placeholder { color: color-mix(in srgb, var(--accent) 60%, var(--text_3)); }
+
+/* A bare field inside something that shows focus for it. */
+.inline_input {
+	flex: 1;
+	min-width: 0;
+	height: var(--control);
+	border: 0;
+	background: transparent;
+	caret-color: var(--accent);
+	text-overflow: ellipsis;
+}
+.inline_input:focus-visible { box-shadow: none; }
+
+/* An add row: a filled pill, tinted while you type in it. */
+.add {
+	display: flex;
+	align-items: center;
+	gap: var(--space_2);
+	height: var(--control_large);
+	padding: 0 6px 0 var(--space_4);
+	border-radius: var(--radius_full);
+	background: var(--surface);
+	color: var(--text_3);
+	transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.add:hover { background: var(--surface_hover); }
+.add:focus-within { color: var(--accent); background: var(--accent_field); }
+.add .inline_input { height: 100%; color: var(--text); }
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	height: 24px;
+	padding: 0 var(--space_2);
+	border-radius: var(--radius_full);
+	font-size: var(--text_tiny);
+	font-weight: 500;
+	white-space: nowrap;
+	background: var(--surface);
+	color: var(--text_2);
+}
+.chip.accent { background: var(--accent_soft); color: var(--accent); }
+
+/* A key hint, tinted from whatever it sits in. */
+.kbd {
+	min-width: 20px;
+	padding: 1px 6px;
+	border-radius: var(--radius_tiny);
+	background: color-mix(in srgb, currentColor 14%, transparent);
+	color: color-mix(in srgb, currentColor 80%, transparent);
+	font-size: var(--text_tiny);
+	font-weight: 600;
+	text-align: center;
+}
+
+/* One choice of a few, in a pill. */
+.segmented {
+	display: inline-flex;
+	gap: 2px;
+	padding: 4px;
+	border-radius: var(--radius_full);
+	background: var(--surface);
+}
+.segmented button {
+	height: var(--control);
+	padding: 0 var(--space_5);
+	border-radius: var(--radius_full);
+	font-weight: 500;
+	color: var(--text_2);
+	white-space: nowrap;
+	transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed='true'] { background: var(--surface_hover); color: var(--text); }
+
+/* The highlight behind a chosen item; glide.js slides it from one to the next. */
+.has_glide { position: relative; }
+.has_glide > :not(.glide) { position: relative; z-index: 1; }
+.glide {
+	position: absolute;
+	z-index: 0;
+	border-radius: var(--radius_full);
+	background: var(--surface_hover);
+	pointer-events: none;
+	transition: background-color var(--slow) var(--ease), opacity var(--fast) var(--ease);
+}
+/* Till glide.js has put its highlight in (the page as it first arrives), the chosen item
+   wears the same background itself, so it's there from the first paint. */
+.has_glide [aria-current='page'] { background: var(--surface_hover); }
+.has_glide:has(> .glide) [aria-current='page'],
+.has_glide:has(> .glide) button[aria-pressed='true'] { background: transparent; }
+
+/* Shown while its row is hovered or focused; always on touch. */
+.on_hover { opacity: 0; transition: opacity var(--fast) var(--ease); }
+:is(.row, li):hover .on_hover, :is(.row, li):focus-within .on_hover, .on_hover:focus-visible { opacity: 1; }
+@media (hover: none) { .on_hover { opacity: 1; } }
+
+/* The wisp's colour poured into something: a layer over it that gives whatever is under it
+   (the element and all that's in it: words, icons, marks) the wisp's own hue and
+   saturation, each keeping how light it is, spreading out from where the wisp is with a
+   soft front (touch_page.js sets the values). */
+.wisp_infused::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	border-radius: inherit;
+	pointer-events: none;
+	background: rgb(var(--infuse_rgb));
+	mix-blend-mode: color;
+	mask-image: radial-gradient(circle at var(--infuse_x) var(--infuse_y), black calc(var(--infuse_front) - 30px), transparent var(--infuse_front));
+}
+
+/* Something you just did swells a touch and settles; something wrong shakes. */
+@keyframes pop { 40% { transform: scale(var(--pop_size, 1.08)); } }
+@keyframes shake {
+	10%, 90% { transform: translateX(-1px); }
+	20%, 80% { transform: translateX(2px); }
+	30%, 50%, 70% { transform: translateX(-4px); }
+	40%, 60% { transform: translateX(4px); }
+}
+.shake { animation: shake var(--shake) var(--ease_in_out); }

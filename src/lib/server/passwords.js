@@ -1,19 +1,20 @@
-// Access-code hashing, shared by the app (Workers) and the account script (Node):
-// both have Web Crypto, so the same code produces the same hashes in either place.
-const ITERATIONS = 100_000; // the most Workers allows for PBKDF2
-const enc = new TextEncoder();
+// Access-code hashing with Web Crypto, shared by the app and scripts/account.mjs.
+// Stored as "pbkdf2$<iterations>$<salt hex>$<hash hex>".
+const iterations = 100_000; // the most Workers allows for PBKDF2
+const encoder = new TextEncoder();
 
-export const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const fromHex = (hex) => new Uint8Array(hex.match(/../g)?.map((h) => parseInt(h, 16)) ?? []);
-export const randomHex = (bytes) => toHex(crypto.getRandomValues(new Uint8Array(bytes)));
+export const to_hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const from_hex = (hex) => new Uint8Array(hex.match(/../g)?.map((h) => parseInt(h, 16)) ?? []);
+export const random_hex = (bytes) => to_hex(crypto.getRandomValues(new Uint8Array(bytes)));
+export const sha256 = async (text) => to_hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 
-async function pbkdf2(pw, saltHex, iterations) {
-	const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
-	const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(saltHex), iterations }, key, 256);
-	return toHex(bits);
+async function derive(code, salt_hex, rounds) {
+	const key = await crypto.subtle.importKey('raw', encoder.encode(code), 'PBKDF2', false, ['deriveBits']);
+	const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: from_hex(salt_hex), iterations: rounds }, key, 256);
+	return to_hex(bits);
 }
 
-/** Compares two hex strings in time that doesn't depend on where they differ. */
+/** Compares in time that doesn't depend on where the strings differ. */
 function same(a, b) {
 	if (a.length !== b.length) return false;
 	let diff = 0;
@@ -21,30 +22,17 @@ function same(a, b) {
 	return diff === 0;
 }
 
-export async function hashPassword(pw) {
-	const salt = randomHex(16);
-	return `pbkdf2$${ITERATIONS}$${salt}$${await pbkdf2(pw, salt, ITERATIONS)}`;
+export async function hash_code(code) {
+	const salt = random_hex(16);
+	return `pbkdf2$${iterations}$${salt}$${await derive(code, salt, iterations)}`;
 }
 
-/**
- * Checks a code against a stored hash. `upgrade` is true when it matched an older
- * kind of hash, so the caller can store a fresh one.
- * @returns {Promise<{ ok: boolean, upgrade: boolean }>}
- */
-export async function checkPassword(pw, stored) {
-	const [kind, ...rest] = String(stored ?? '').split('$');
-	if (kind === 'pbkdf2') {
-		const [iter, salt, hash] = rest;
-		return { ok: same(await pbkdf2(pw, salt, +iter), hash), upgrade: +iter !== ITERATIONS };
+/** An unknown account still takes as long as a real check. */
+export async function check_code(code, stored) {
+	const [kind, rounds, salt, hash] = String(stored ?? '').split('$');
+	if (kind !== 'pbkdf2') {
+		await derive(code, '00', iterations);
+		return false;
 	}
-	if (kind === 'scrypt') {
-		// Codes from the old file storage. Node's scrypt with its defaults, 64 bytes.
-		const [salt, hash] = rest;
-		const { scryptSync } = await import('node:crypto');
-		return { ok: same(scryptSync(pw, salt, 64).toString('hex'), hash), upgrade: true };
-	}
-	await pbkdf2(pw, '00', ITERATIONS); // no such account: take as long as a real check
-	return { ok: false, upgrade: false };
+	return same(await derive(code, salt, +rounds), hash);
 }
-
-export const sha256 = async (s) => toHex(await crypto.subtle.digest('SHA-256', enc.encode(s)));

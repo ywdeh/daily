@@ -1,0 +1,104 @@
+/* Shared by every step of the lesson player: the question, the prompt, answer cards, tiles. */
+.player .stage {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space_4);
+	animation: step_in var(--base) var(--ease) both;
+}
+@keyframes step_in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+.player .cue {
+	font-size: var(--text_small);
+	font-weight: 500;
+	color: var(--text_3);
+}
+.player .ask {
+	font-size: var(--text_large);
+	color: var(--text_2);
+}
+.player .prompt {
+	font-size: var(--text_big);
+	font-weight: 600;
+	letter-spacing: -0.03em;
+	line-height: 1.25;
+}
+.player .say {
+	display: flex;
+	align-items: center;
+	gap: var(--space_3);
+}
+
+/* Answer cards: two columns, a key on each. */
+.player .options {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space_3);
+	margin-top: var(--space_4);
+}
+.player .card {
+	display: flex;
+	align-items: center;
+	gap: var(--space_3);
+	min-height: var(--row);
+	padding: var(--space_3) var(--space_5);
+	border-radius: var(--radius);
+	background: var(--surface);
+	font-size: var(--text_large);
+	text-align: left;
+	transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), opacity var(--base) var(--ease), transform var(--fast) var(--ease);
+}
+.player .card:hover:not(:disabled) {
+	background: var(--surface_hover);
+}
+.player .card:active:not(:disabled) {
+	transform: var(--press);
+}
+.player .card .kbd {
+	flex: none;
+}
+.player .card.right,
+.player .card.chosen {
+	background: var(--accent_soft);
+	color: var(--accent);
+	--pop_size: 1.03;
+	animation: pop var(--pop) var(--ease);
+}
+.player .card.wrong,
+.player .card.missed {
+	background: var(--bad_soft);
+	color: var(--bad);
+}
+.player .card.missed {
+	animation: shake var(--shake) var(--ease_in_out);
+}
+.player .card.spent {
+	opacity: var(--spent);
+}
+
+/* Words to place: pills. */
+.player .tile {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space_2);
+	height: var(--control);
+	padding: 0 var(--space_4);
+	border-radius: var(--radius_full);
+	background: var(--surface_hover);
+	font-size: var(--text_large);
+	transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+.player .tile:active:not(:disabled) {
+	transform: var(--press);
+}
+
+@media (max-width: 560px) {
+	.player .options {
+		grid-template-columns: 1fr;
+	}
+}

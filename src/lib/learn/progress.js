@@ -1,73 +1,82 @@
-// Saved progress, kept in step with the courses.
-//
-// What's saved, in hub.data.learn:
-//   {
-//     v: 3,
-//     course: 'sr',                     the course open on the learn page
-//     courses: {
-//       sr: { done, tests, items, days }, one entry per course you've started, by its id
-//     }
-//   }
-// done:  lessons finished (lesson id → day)
-// tests: checkpoints passed (unit id → day)
-// items: every word met, with its review box and next due day (item id → { b, due })
-// days:  how many sessions were finished on each day (day → count)
-// last:  when anything last changed in the course (ms), to list the latest one first
-//
-// A course gets its entry the first time you do something in it; just looking at one
-// saves nothing. Progress of a course that's no longer offered is kept as it is.
-import { LEGACY_LESSONS, LEGACY_ITEMS } from './courses/sr/legacy-ids.js';
+// Progress in a course, saved in data.learning.progress[course id]:
+//   lessons      lesson id → day finished
+//   checkpoints  unit id → day passed
+//   items        item id → { box, due }: spaced review (see review_gaps)
+//   days         day → sessions finished that day
+import { add_days } from '#lib/state/dates.js';
 
-export const VERSION = 3;
+/** Days until an item comes up again, by box. A right answer moves it up a box; a miss, back to 0. */
+export const review_gaps = [0, 1, 2, 4, 8, 16, 32];
 
-/** @typedef {{ done: Record<string, string>, tests: Record<string, string>, items: Record<string, { b: number, due: string }>, days: Record<string, number>, last?: number }} Progress */
-/** @typedef {{ v: number, course: string, courses: Record<string, Progress> }} Learn */
+const empty = () => ({ lessons: {}, checkpoints: {}, items: {}, days: {} });
+const nothing_yet = Object.freeze(empty());
 
-/** @returns {Progress} */
-export const emptyProgress = () => ({ done: {}, tests: {}, items: {}, days: {} });
+/** To read. A course not started reads as empty (and nothing is saved for it). */
+export const progress_of = (data, course_id) => data.learning.progress[course_id] ?? nothing_yet;
 
-/** Nothing done yet, to read from for a course not started. Never written to. */
-export const NO_PROGRESS = Object.freeze({ done: Object.freeze({}), tests: Object.freeze({}), items: Object.freeze({}), days: Object.freeze({}) });
+/** To change: made the first time it's needed. */
+const own_progress = (data, course_id) => (data.learning.progress[course_id] ??= empty());
 
-/** @param {string} first  the course to start on @returns {Learn} */
-export const emptyLearn = (first) => ({ v: VERSION, course: first, courses: {} });
+export function meet_item(data, course_id, item_id, today) {
+	own_progress(data, course_id).items[item_id] ??= { box: 0, due: add_days(today, 1) };
+}
 
-/** One course's progress with all four parts, whatever was saved. @returns {Progress} */
-const tidy = (p) => {
-	const out = { done: p?.done ?? {}, tests: p?.tests ?? {}, items: p?.items ?? {}, days: p?.days ?? {} };
-	return typeof p?.last === 'number' ? { ...out, last: p.last } : out;
+export function grade_item(data, course_id, item_id, ok, today) {
+	const record = (own_progress(data, course_id).items[item_id] ??= { box: 0, due: today });
+	record.box = ok ? Math.min(record.box + 1, review_gaps.length - 1) : 0;
+	record.due = add_days(today, ok ? review_gaps[record.box] : 0);
+}
+
+function count_session(data, course_id, today) {
+	const days = own_progress(data, course_id).days;
+	days[today] = (days[today] ?? 0) + 1;
+}
+
+export function finish_lesson(data, course_id, lesson_id, today) {
+	own_progress(data, course_id).lessons[lesson_id] ??= today;
+	count_session(data, course_id, today);
+}
+
+export function pass_checkpoint(data, course_id, unit_id, today) {
+	own_progress(data, course_id).checkpoints[unit_id] ??= today;
+	count_session(data, course_id, today);
+}
+
+export const finish_practice = count_session;
+
+/** @param {import('./build_course.js').PathStep} step */
+export const is_step_done = (progress, step) => !!(step.kind === 'lesson' ? progress.lessons[step.id] : progress.checkpoints[step.id]);
+
+/** Where you are on the path: the first step not done (the path's length once it's all done). */
+export function current_index(course, progress) {
+	const index = course.path.findIndex((step) => !is_step_done(progress, step));
+	return index === -1 ? course.path.length : index;
+}
+
+/** @returns {'done' | 'current' | 'locked'} */
+export const step_state = (course, progress, index) => {
+	if (is_step_done(progress, course.path[index])) return 'done';
+	return index === current_index(course, progress) ? 'current' : 'locked';
 };
 
-/**
- * When a course was last used: its saved time, or for saves from before that was kept,
- * the latest day anything was finished in it.
- * @param {Progress} p
- */
-export function lastUsed(p) {
-	if (typeof p.last === 'number') return p.last;
-	const days = [...Object.keys(p.days), ...Object.values(p.done), ...Object.values(p.tests)].sort();
-	return days.length ? Date.parse(days[days.length - 1]) || 0 : 0;
+/** Items due for review, weakest first. */
+export function due_items(course, progress, today, limit = Infinity) {
+	return Object.entries(progress.items)
+		.filter(([id, record]) => record.due <= today && course.item_by_id[id])
+		.sort(([, a], [, b]) => a.box - b.box || a.due.localeCompare(b.due))
+		.slice(0, limit)
+		.map(([id]) => course.item_by_id[id]);
 }
-const hasAny = (p) => ['done', 'tests', 'items', 'days'].some((k) => Object.keys(p[k]).length);
 
-/**
- * Anything saved, as it's saved now. Before version 3 there was only Serbian, saved flat
- * ({ done, tests, items, days, ids }); before ids 2 its lessons and items were listed by
- * position. Each is moved on once; anything unknown is left as it is.
- * @param {any} learn
- * @param {string} first  the course to start on
- * @returns {Learn}
- */
-export function upgradeLearn(learn, first) {
-	if (!learn || typeof learn !== 'object') return emptyLearn(first);
-	if (learn.v === VERSION) {
-		const courses = Object.fromEntries(Object.entries(learn.courses ?? {}).map(([id, p]) => [id, tidy(p)]));
-		return { v: VERSION, course: typeof learn.course === 'string' ? learn.course : first, courses };
-	}
-	let sr = tidy(learn);
-	if (learn.ids !== 2) {
-		const move = (map, from) => Object.fromEntries(Object.entries(from).map(([id, v]) => [map[id] ?? id, v]));
-		sr = { ...sr, done: move(LEGACY_LESSONS, sr.done), items: move(LEGACY_ITEMS, sr.items) };
-	}
-	return { v: VERSION, course: 'sr', courses: hasAny(sr) ? { sr } : {} };
+export const lessons_done = (course, progress) => course.lessons.filter((l) => progress.lessons[l.id]).length;
+export const words_met = (course, progress) => Object.keys(progress.items).filter((id) => course.item_by_id[id]).length;
+
+/** How far through a course you are, 0 to 100: the path's steps done, or for a range, its items met. */
+export function percent_done(course, progress) {
+	const [done, total] = course.range
+		? [words_met(course, progress), course.items.length]
+		: [course.path.filter((step) => is_step_done(progress, step)).length, course.path.length];
+	if (!total || !done) return 0;
+	// Never 0% once started, nor 100% till it's all done.
+	return done === total ? 100 : Math.min(99, Math.max(1, Math.round((done / total) * 100)));
 }

@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#0f0f10"/><g fill="#4a4a52"><circle cx="10.5" cy="10.5" r="4.5"/><circle cx="21.5" cy="10.5" r="4.5"/><circle cx="10.5" cy="21.5" r="4.5"/></g><circle cx="21.5" cy="21.5" r="4.5" fill="rgb(169,196,154)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<!-- The wisp, looking at you: a soft glow, a bright centre, two eyes, on a dark round. -->
+	<defs>
+		<radialGradient id="haze" cx="50%" cy="50%" r="50%">
+			<stop offset="0" stop-color="rgb(120 220 215)" stop-opacity="0.55" />
+			<stop offset="0.45" stop-color="rgb(120 220 215)" stop-opacity="0.18" />
+			<stop offset="1" stop-color="rgb(120 220 215)" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="core" cx="50%" cy="50%" r="50%">
+			<stop offset="0" stop-color="rgb(240 255 253)" />
+			<stop offset="0.55" stop-color="rgb(200 245 241)" />
+			<stop offset="1" stop-color="rgb(120 220 215)" stop-opacity="0" />
+		</radialGradient>
+	</defs>
+	<rect width="64" height="64" rx="16" fill="#121212" />
+	<circle cx="32" cy="33" r="30" fill="url(#haze)" />
+	<circle cx="32" cy="33" r="19" fill="url(#core)" />
+	<ellipse cx="26" cy="32" rx="2.6" ry="4.4" fill="#14161e" />
+	<ellipse cx="38" cy="32" rx="2.6" ry="4.4" fill="#14161e" />
+</svg>

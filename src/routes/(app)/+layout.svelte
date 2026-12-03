@@ -1,458 +1,164 @@
 <script>
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto, onNavigate, preloadData } from '$app/navigation';
-	import { Hub, setHub } from '#lib/hub.svelte.js';
-	import { connect } from '#lib/sync.svelte.js';
-	import { Panel } from '#lib/panel.svelte.js';
-	import { calm, applyTheme } from '#lib/theme.js';
-	import { switchLanguage, slidePage } from '#lib/transitions.js';
-	import { setSfx } from '#lib/sfx.js';
-	import { toast } from '#lib/toasts.svelte.js';
-	import { glide } from '#lib/glide.js';
-	import { ctx, openMenu } from '#lib/contextmenu.svelte.js';
-	import { shortcuts } from '#lib/shortcuts.js';
-	import { i18n, t } from '#lib/i18n.svelte.js';
-	import ContextMenu from '#lib/components/ContextMenu.svelte';
-	import NotesPanel from '#lib/components/NotesPanel.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
-	import People from '#lib/components/People.svelte';
+	import { goto } from '$app/navigation';
+	import { AppState, set_app } from '#lib/state/app_state.svelte.js';
+	import { start_clock } from '#lib/state/clock.svelte.js';
+	import { apply_theme } from '#lib/ui/theme.js';
+	import { set_sounds } from '#lib/ui/sounds.js';
+	import { set_language, words } from '#lib/ui/words.svelte.js';
+	import { session } from '#lib/learn/session.svelte.js';
+	import { places, settings_place } from '#lib/ui/places.js';
+	import Dock from '#lib/ui/dock.svelte';
+	import Tooltip from '#lib/ui/tooltip.svelte';
+	import Toaster from '#lib/ui/toaster.svelte';
+	import ContextMenu from '#lib/ui/context_menu.svelte';
+	import Wisp from '#lib/wisp/wisp.svelte';
+	import LessonPlayer from '#lib/learn/player/lesson_player.svelte';
+	import WispBubble from '#lib/wisp/wisp_bubble.svelte';
+	import { tutor } from '#lib/tutor/tutor.svelte.js';
+	import { course_list } from '#lib/learn/courses/index.js';
 
 	let { data, children } = $props();
 
-	// Created once from the server snapshot; from here on the client owns the state.
 	// svelte-ignore state_referenced_locally
-	const hub = setHub(new Hub(data.state, data.account, data.people));
+	const app = set_app(new AppState(data.saved));
+
+	// Every change is saved shortly after (the first run only starts tracking).
+	let tracking = false;
+	$effect(() => {
+		JSON.stringify(app.data);
+		if (tracking) app.save_soon();
+		tracking = true;
+	});
+	$effect(() => apply_theme(app.data.settings.theme));
+	$effect(() => set_sounds(app.data.settings.sound));
+	// The language at once, so the page arrives in it; then as it's changed.
 	// svelte-ignore state_referenced_locally
-	const panel = new Panel(data.panel);
-
-	// ---- Settings that reach past the page ----
-	// The language: set before the first render too, so the server's page is already in it.
-	i18n.lang = hub.data.settings.lang;
-	$effect.pre(() => {
-		const lang = hub.data.settings.lang;
-		if (lang === untrack(() => i18n.lang)) return;
-		// A guest's own language, arriving with their data on load: just use it.
-		if (!untrack(() => shown)) return void (i18n.lang = lang);
-		switchLanguage(lang, async () => {
-			calm(() => (i18n.lang = lang));
-			await tick();
-		});
-	});
+	set_language(app.data.settings.language);
 	$effect(() => {
-		document.documentElement.lang = hub.data.settings.lang;
-		localStorage.setItem('hub-lang', hub.data.settings.lang); // for the sign-in page
-	});
-	const themed = { fade: false };
-	$effect(() => applyTheme(hub.data.settings.theme, hub.accent, themed));
-	$effect(() => setSfx(hub.data.settings.sfx));
-
-	// Save every change (debounced inside hub). The first run only tracks, unless the
-	// account is new and has never been saved.
-	let first = true;
-	$effect(() => {
-		JSON.stringify(hub.data); // deep-track
-		if (!first || hub.isNew) hub.scheduleSave();
-		first = false;
+		set_language(app.data.settings.language);
+		document.documentElement.lang = words.language;
 	});
 
-	// A guest's hub is read from this browser here, before the page fades in (routes/+layout).
+	// The first page comes with the whole page's fade in (app.html); every one after fades in
+	// where it stands. Not reactive on purpose: each page's view reads it once, as it's made,
+	// so the first view never gets `arrive` added later (which would fade it in a second time).
+	// svelte-ignore non_reactive_update
 	let shown = false;
-	// Read once, as each page is made: false only for the one the site opens on.
-	const arriving = () => shown;
+
 	onMount(() => {
-		hub.loadLocal();
-		tick().then(() => (shown = true));
-		if (page.url.searchParams.has('welcome')) {
-			toast(t('your hub is ready, make it your own'));
-			history.replaceState(history.state, '', '/');
+		shown = true;
+		const stop_clock = start_clock();
+		const save_on_leave = () => document.visibilityState === 'hidden' && app.save_now(true);
+		document.addEventListener('visibilitychange', save_on_leave);
+		const stop_sharing = app.share();
+		return () => {
+			stop_clock();
+			stop_sharing();
+			document.removeEventListener('visibilitychange', save_on_leave);
+		};
+	});
+
+	// 1, 2, 3 pick the course; with shift they're the dock's buttons in order (3 talks, 4 is settings); t calls the
+	// wisp to talk. No other keys, except inside a lesson.
+	function on_key(event) {
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+		// Escape sends the wisp off, wherever you are.
+		if (event.key === 'Escape' && tutor.open) {
+			event.preventDefault();
+			return tutor.end();
 		}
-		return connect(hub, data.account.id);
-	});
-
-	// ---- Tabs ----
-	// Number keys follow the tabs from left to right; the one after the last opens notes.
-	const NAV = [
-		{ href: '/', label: 'today' },
-		{ href: '/learn', label: 'learn', key: 'l' },
-		{ href: '/routines', label: 'routines' },
-		{ href: '/settings', label: 'settings', key: ',' }
-	];
-	const NOTES_KEY = String(NAV.length + 1);
-	const tabIndex = (path) => NAV.findIndex((n) => (n.href === '/' ? path === '/' : path.startsWith(n.href)));
-	const active = (href) => tabIndex(page.url.pathname) === NAV.findIndex((n) => n.href === href);
-
-	// A new page comes in from the side of the tab you picked.
-	let slideFrom = $state(0); // 1 = from the right, -1 = from the left, 0 = just fade
-	onNavigate((nav) => {
-		const from = tabIndex(nav.from?.url.pathname ?? '');
-		const to = tabIndex(nav.to?.url.pathname ?? '');
-		slideFrom = from < 0 || to < 0 || from === to ? 0 : to > from ? 1 : -1;
-		return slidePage(nav, slideFrom);
-	});
-
-	// ---- Our own menu everywhere ----
-	// Items with actions open theirs first (and stop the event). Anywhere else gets the
-	// same menu, empty. Text fields and selected text keep the browser's, for copy/paste.
-	function onContextMenu(e) {
-		const el = e.target instanceof Element ? e.target : null;
-		if (el?.closest('input, textarea, [contenteditable="true"]')) return;
-		if (String(getSelection() ?? '').trim()) return;
-		e.preventDefault();
-		openMenu(e.clientX, e.clientY, []);
+		const target = event.target instanceof Element ? event.target : null;
+		if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+		// t calls the wisp over to talk, anywhere, in a lesson too (or, already talking, puts
+		// you back in the field); it never sends it off, so in the field it's just a letter.
+		// Escape does that. By the key itself, so it's the same whatever the keyboard's language.
+		if (event.code === 'KeyT' && !event.shiftKey) {
+			event.preventDefault();
+			if (tutor.open) return document.querySelector('[data-wisp-talk] textarea')?.focus();
+			return tutor.start();
+		}
+		// By the key itself, so shift doesn't turn 1 into !.
+		const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+		if (!digit) return;
+		// Shift 3, the talk button's place in the dock, opens and closes the chat, in a lesson too.
+		if (event.shiftKey && digit === '3') {
+			event.preventDefault();
+			return tutor.toggle();
+		}
+		if (session.current) return;
+		if (event.shiftKey) {
+			const place = places.find((p) => p.key === digit) ?? (settings_place.key === digit ? settings_place : null);
+			if (!place) return;
+			event.preventDefault();
+			goto(place.href);
+		} else {
+			const course = course_list[+digit - 1];
+			if (!course) return;
+			event.preventDefault();
+			app.data.learning.course = course.id;
+		}
 	}
 
-	// ---- Shortcuts ----
-	function onKeydown(e) {
-		// A page that handles a key itself (a lesson uses 1–4 for answers) prevents it first.
-		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ctx.open || shortcuts.paused) return;
-		// Keys can come from the window itself (nothing focused), which isn't an element.
-		const el = e.target instanceof Element ? e.target : null;
-		if (el?.closest('input, textarea, select, [contenteditable="true"]')) return;
-		const nav = NAV.find((n, i) => e.key === String(i + 1) || n.key === e.key.toLowerCase());
-		if (nav) {
-			e.preventDefault();
-			goto(nav.href);
-		} else if (e.key === 'n' || e.key === 'N') {
-			e.preventDefault();
-			const focusAdd = () => document.getElementById('quick-add')?.focus();
-			if (page.url.pathname === '/') focusAdd();
-			else goto('/').then(() => requestAnimationFrame(focusAdd));
-		} else if (e.key === NOTES_KEY || e.key === '\\') {
-			e.preventDefault();
-			panel.toggle();
-		}
+	// Like a desktop app: no browser menu, except in fields and on selected text.
+	function on_context_menu(event) {
+		const target = event.target instanceof Element ? event.target : null;
+		if (target?.closest('input, textarea, [contenteditable="true"], .copy')) return;
+		if (String(getSelection() ?? '').trim()) return;
+		event.preventDefault();
 	}
 </script>
 
-<svelte:window onkeydown={onKeydown} oncontextmenu={onContextMenu} />
+<svelte:window onkeydown={on_key} oncontextmenu={on_context_menu} />
 
-<div class="shell" class:with-panel={panel.open} class:resizing={panel.resizing} style:--panel-w="{panel.width}px">
-	<header class="top">
-		<div class="start"><People /></div>
-		<!-- The one floating thing on the page: a small pill, not a full-width bar. -->
-		<nav class="pill has-glide" aria-label={t('main')} use:glide={'[aria-current="page"]'}>
-			{#each NAV as item}
-				<!-- Buttons, not links: nothing to drag off by a quick click, no address shown on
-				     hover. The next page is still fetched as you point at it. -->
-				<button
-					class="nav-item"
-					aria-current={active(item.href) ? 'page' : undefined}
-					onpointerenter={() => preloadData(item.href)}
-					onfocus={() => preloadData(item.href)}
-					onclick={() => goto(item.href)}
-				>
-					{t(item.label)}
-				</button>
-			{/each}
-		</nav>
-
-		<div class="end">
-			<!-- Silent while saving works; speaks up only when it doesn't. -->
-			<span class="save-state" role="status">
-				{#if hub.status === 'error'}<span class="dot"></span>{t('not saved, retrying')}{/if}
-			</span>
-			<!-- Same pill as the main one: notes open beside the page instead of replacing it. -->
-			<div class="pill has-glide" use:glide={'[aria-pressed="true"]'}>
-				<button class="nav-item" aria-pressed={panel.open} onclick={() => panel.toggle()}>{t('notes')}</button>
-			</div>
-		</div>
-	</header>
-
-	<main class="content">
-		{#key page.url.pathname}
-			<div class="view" class:arrive={arriving()} style:--from={slideFrom}>{@render children()}</div>
+<main class="content">
+	{#if session.current}
+		{#key session.current.key}
+			<div class="view arrive"><LessonPlayer current={session.current} /></div>
 		{/key}
-	</main>
-</div>
+	{:else}
+		{#key page.url.pathname}
+			<div class="view" class:arrive={shown}>{@render children()}</div>
+		{/key}
+	{/if}
+</main>
 
-<div class="side" class:open={panel.open} class:resizing={panel.resizing} inert={!panel.open} style:--panel-w="{panel.width}px">
-	<!-- A focusable separator is a real widget (arrow keys resize), which Svelte's check doesn't know. -->
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-	<div
-		class="grip"
-		role="separator"
-		aria-orientation="vertical"
-		aria-label={t('resize notes')}
-		aria-valuenow={panel.width}
-		tabindex="0"
-		onpointerdown={panel.startDrag}
-		onkeydown={panel.key}
-		ondblclick={() => panel.reset()}
-		data-tip={t('drag to resize, double-click to reset')}
-	></div>
-	<NotesPanel onclose={() => panel.toggle(false)} />
-</div>
-
-<ContextMenu />
+<Dock />
+<Wisp />
+<WispBubble />
 <Tooltip />
-
-{#if hub.halted}
-	<!-- This tab can't save any more: say why and offer the way back. -->
-	<div class="halt" role="alertdialog" aria-modal="true" aria-labelledby="halt-title">
-		<div class="halt-card">
-			<p id="halt-title">{hub.status === 'paused' ? t('open in another tab') : t('changed elsewhere')}</p>
-			<button class="btn btn-primary" onclick={() => location.reload()}>{hub.status === 'paused' ? t('use here') : t('reload')}</button>
-		</div>
-	</div>
-{/if}
+<Toaster />
+<ContextMenu />
 
 <style>
-	/* The page makes room and the panel slides in beside it; both move together. */
-	.shell {
-		min-height: 100dvh;
-		transition: padding-right var(--dur-slow) var(--ease-out);
-	}
-	.shell.with-panel {
-		padding-right: var(--panel-w);
-	}
-	.side {
-		position: fixed;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		z-index: 30;
-		width: var(--panel-w, 440px);
-		padding: var(--space-3) var(--space-3) var(--space-3) 0;
-		translate: 100% 0;
-		visibility: hidden;
-		transition: translate var(--dur-slow) var(--ease-out), visibility 0s linear var(--dur-slow);
-	}
-	.side.open {
-		translate: 0 0;
-		visibility: visible;
-		transition: translate var(--dur-slow) var(--ease-out), visibility 0s;
-	}
-	/* While dragging, the page follows the edge directly instead of easing after it. */
-	.shell.resizing,
-	.side.resizing {
-		transition: none;
-		user-select: none;
-	}
-	.grip {
-		position: absolute;
-		left: -6px;
-		top: 0;
-		bottom: 0;
-		width: 18px;
-		cursor: col-resize;
-		touch-action: none;
-		z-index: 1;
-	}
-	/* A small pill in the middle of the edge, shown on hover or while dragging. */
-	.grip::after {
-		content: '';
-		position: absolute;
-		left: 7px;
-		top: 50%;
-		width: 4px;
-		height: 48px;
-		translate: 0 -50%;
-		border-radius: var(--radius-full);
-		background: var(--c-text-3);
-		opacity: 0;
-		transition: opacity var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out);
-	}
-	.grip:hover::after,
-	.grip:focus-visible::after,
-	.resizing .grip::after {
-		opacity: 1;
-		height: 72px;
-	}
-	.start {
-		grid-column: 1;
-		justify-self: start;
-		min-width: 0;
-	}
-	.end {
-		grid-column: 3;
-		justify-self: end;
-		display: flex;
-		align-items: center;
-		gap: var(--space-4);
-	}
-	.nav-item[aria-pressed='true'] {
-		color: var(--c-text);
-	}
-	.end .pill {
-		grid-column: auto;
-	}
-
-	/* ---------- Top ---------- */
-	.top {
-		position: sticky;
-		top: 0;
-		z-index: 20;
-		display: grid;
-		grid-template-columns: 1fr auto 1fr;
-		align-items: center;
-		gap: var(--space-6);
-		padding: var(--space-6) var(--space-16);
-		pointer-events: none; /* only the pieces are clickable */
-		/* Content scrolling up fades out behind the bar instead of colliding with it. */
-		background: linear-gradient(to bottom, var(--c-bg) 55%, color-mix(in srgb, var(--c-bg) 0%, transparent));
-	}
-	.top > * {
-		pointer-events: auto;
-	}
-	.pill {
-		grid-column: 2;
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		padding: 4px; /* 44px links + 4 = the 52px every big control is */
-		border-radius: var(--radius-full);
-		background: color-mix(in srgb, var(--c-surface) 82%, transparent);
-		backdrop-filter: blur(16px) saturate(1.3);
-		-webkit-backdrop-filter: blur(16px) saturate(1.3);
-		transition: background-color var(--dur-slow) var(--ease-out);
-	}
-	.nav-item {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		height: var(--control);
-		padding: 0 var(--space-5);
-		border-radius: var(--radius-full);
-		color: var(--c-text-2);
-		font-size: var(--text-md);
-		font-weight: var(--weight-medium);
-		white-space: nowrap;
-		transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-	}
-	.nav-item:hover {
-		color: var(--c-text);
-	}
-	/* The highlight itself is the sliding .glide behind the tabs. */
-	.nav-item[aria-current='page'] {
-		color: var(--c-text);
-	}
-	.save-state {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--c-text-3);
-	}
-	.dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: var(--c-danger);
-	}
-
-	/* ---------- Paused / out-of-date tab ---------- */
-	.halt {
-		position: fixed;
-		inset: 0;
-		z-index: 100;
-		display: grid;
-		place-items: center;
-		padding: var(--space-6);
-		background: color-mix(in srgb, var(--c-bg) 72%, transparent);
-		backdrop-filter: blur(10px);
-		-webkit-backdrop-filter: blur(10px);
-		animation: fade-in var(--dur-base) var(--ease-out) both;
-	}
-	.halt-card {
-		display: flex;
-		align-items: center;
-		gap: var(--space-5);
-		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6);
-		border-radius: var(--radius-full);
-		background: var(--c-surface);
-		box-shadow: var(--shadow-pop);
-		font-size: var(--text-md);
-	}
-
-	/* ---------- Content ---------- */
+	/* Every page is one column in the middle of the screen, starting a good way down (the
+	   same height on every page, so what's on top of each stays put as you switch); the
+	   bottom keeps clear of the dock. */
 	.content {
-		/* Pages size themselves to the room they actually have, which shrinks when notes
-		   open beside them, not to the window. Only here: a size container pins anything
-		   fixed inside it to itself, so the bar and its phone nav must stay outside. */
-		container: page / inline-size;
-		min-width: 0;
-		padding: var(--space-16) var(--space-16) var(--space-24);
+		padding: clamp(var(--space_12), 28dvh, 300px) var(--space_16) calc(var(--space_16) + var(--control) + var(--space_6));
 	}
 	.view {
-		max-width: var(--content-max);
+		width: 100%;
+		max-width: 1040px;
 		margin: 0 auto;
 	}
-	/* Without view transitions, a page arrives from the side of the tab you picked; after the
-	   first view transition, those take over. The page the site opens on fades in whole. */
-	:global(:root:not([data-paged])) .view.arrive {
-		animation: page-in var(--dur-base) var(--ease-out) both;
+	.view.arrive {
+		animation: page_in var(--base) var(--ease) both;
 	}
-	@keyframes page-in {
+	@keyframes page_in {
 		from {
 			opacity: 0;
-			translate: calc(var(--from, 0) * 24px) 0;
 		}
-	}
-
-	/* Not enough room for two screens: the notes cover the page instead. */
-	@media (max-width: 900px) {
-		.shell.with-panel {
-			padding-right: 0;
-		}
-		.side {
-			width: 100%;
-			padding: var(--space-3);
-		}
-		.grip {
-			display: none;
-		}
-	}
-
-	/* Notes open beside the page: it has less room, so tighter edges and clipped names.
-	   After the base rules so it wins over them; before the phone rules so they win over it. */
-	/* Only the sides tighten: nothing may move up or down when notes open. */
-	.with-panel .top {
-		padding-inline: var(--space-6);
-		gap: var(--space-3);
-	}
-	.with-panel .content {
-		padding-inline: var(--space-6);
-	}
-	.with-panel .nav-item {
-		padding: 0 var(--space-4);
-	}
-	.with-panel .start {
-		overflow: hidden;
 	}
 	@media (max-width: 900px) {
-		.top {
-			padding: var(--space-5) var(--space-6);
-		}
 		.content {
-			padding: var(--space-10) var(--space-6) var(--space-24);
+			padding: clamp(var(--space_8), 20dvh, 200px) var(--space_6) calc(var(--space_16) + var(--control) + var(--space_6));
 		}
 	}
-
-	/* Phones: the same pill, moved to the thumb. */
-	@media (max-width: 680px) {
-		.top {
-			position: static;
-			grid-template-columns: minmax(0, 1fr) auto;
-			padding: var(--space-4) var(--space-5);
-		}
-		.end {
-			grid-column: 2;
-		}
-		nav.pill {
-			position: fixed;
-			z-index: 25; /* the bar it lives in is static here, so it needs its own layer: over the page, under notes and menus */
-			left: 50%;
-			bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-			translate: -50% 0;
-			box-shadow: var(--shadow-pop);
-		}
-		.nav-item {
-			padding: 0 var(--space-3);
-			font-size: var(--text-sm);
-		}
+	@media (max-width: 640px) {
 		.content {
-			padding: var(--space-4) var(--space-5) calc(120px + env(safe-area-inset-bottom));
+			padding: var(--space_8) var(--space_4) calc(var(--space_12) + var(--control) + var(--space_4));
 		}
 	}
 </style>

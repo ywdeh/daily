@@ -3,13 +3,13 @@
 	// Must match the Worker's name in the Cloudflare dashboard, or Workers Builds fails.
 	"name": "daily",
 	"compatibility_date": "2026-11-20",
-	// node:crypto, for checking access codes brought over from the old file storage.
-	"compatibility_flags": ["nodejs_compat"],
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare"
 	},
 	"observability": { "enabled": true },
+	// The tutor (src/lib/server/tutor.js).
+	"ai": { "binding": "AI" },
 	"d1_databases": [
 		{
 			"binding": "DB",

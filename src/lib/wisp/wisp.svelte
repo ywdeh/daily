@@ -1,0 +1,345 @@
+<script>
+	// The wisp: lives over every page, on a canvas that never takes a click. The page's
+	// accent wears its colour, so the whole site shifts with its mood.
+	import { onMount } from 'svelte';
+	import { get_app } from '#lib/state/app_state.svelte.js';
+	import { WispBody } from './body.js';
+	import { WispMind } from './mind.js';
+	import { WispEyes } from './eyes.js';
+	import { WispTrail } from './trail.js';
+	import { WispEmote } from './emote.js';
+	import { moods, blend_toward } from './moods.js';
+	import { draw_wisp } from './draw.js';
+	import { glow_now, brighten, grow_bond, ease_with_you, gifts } from './glow.js';
+	import { track_pointer, find_lead_target, find_spots, find_cover, find_quiet, find_obstacles, locate } from './pointer.js';
+	import { on_wisp_event } from './wisp_events.js';
+	import { bump_element, wear_colour, infuse } from './touch_page.js';
+	import { sounds } from '#lib/ui/sounds.js';
+	import { tutor } from '#lib/tutor/tutor.svelte.js';
+
+	const app = get_app();
+
+	/** @type {HTMLCanvasElement} */
+	let canvas;
+
+	onMount(() => {
+		const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const calm_motion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		// It drifts in from just past one side of the screen as the page opens, rather than
+		// popping up in the middle (unless motion's to be kept calm).
+		const from_left = Math.random() < 0.5;
+		const body = calm_motion
+			? new WispBody(innerWidth * 0.75, innerHeight * 0.6)
+			: new WispBody(from_left ? -40 : innerWidth + 40, innerHeight * (0.3 + Math.random() * 0.4));
+		// Coming in with a little push, so it glides well onto the page before it slows to wander.
+		if (!calm_motion) body.vx = from_left ? 320 : -320;
+		const mind = new WispMind();
+		const eyes = new WispEyes();
+		const trail = new WispTrail();
+		const emote = new WispEmote();
+		const senses = track_pointer();
+		const dark_now = () => document.documentElement.dataset.theme !== 'light';
+		const color = [...(dark_now() ? moods.calm.dark : moods.calm.light)];
+
+		let width = 0;
+		let height = 0;
+		const fit = () => {
+			const ratio = devicePixelRatio || 1;
+			width = innerWidth;
+			height = innerHeight;
+			canvas.width = width * ratio;
+			canvas.height = height * ratio;
+			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+		};
+		fit();
+		addEventListener('resize', fit);
+		// The page scrolls under it and it's carried along a little, much slower, like
+		// something floating a way above the page.
+		let scrolled = scrollY;
+		const drift = () => {
+			const by = (scrollY - scrolled) * 0.3;
+			scrolled = scrollY;
+			body.y -= by;
+			for (const point of trail.path) point.y -= by;
+		};
+		addEventListener('scroll', drift, { passive: true });
+
+		// Read now and then, not every frame.
+		let glow = glow_now(app.data.wisp);
+		let ease = ease_with_you(app.data.wisp);
+		let lead = find_lead_target();
+		let company = 0;
+		const every_second = setInterval(() => {
+			glow = glow_now(app.data.wisp);
+			ease = ease_with_you(app.data.wisp);
+			lead = find_lead_target();
+		}, 1000);
+		// Where not to go: a few times a second, since a lesson opens and closes quickly.
+		// And what it passes behind, as often (the page scrolls and changes under it).
+		let quiet = find_quiet();
+		let obstacles = find_obstacles();
+		const every_glance = setInterval(() => {
+			quiet = find_quiet();
+			obstacles = find_obstacles();
+		}, 250);
+		// The page's accent follows its colour, a few times a second.
+		const every_moment = setInterval(() => wear_colour(color), 160);
+		// Time spent together, saved in one go every so often.
+		const keep_company = () => {
+			if (company < 1) return;
+			brighten(app.data.wisp, company * gifts.company);
+			grow_bond(app.data.wisp, company);
+			company = 0;
+		};
+		const every_while = setInterval(keep_company, 20_000);
+
+		const stop_listening = on_wisp_event((event) => {
+			if (event.kind === 'joy' && event.x !== undefined) {
+				mind.rejoice(event.x, event.y);
+				glow = glow_now(app.data.wisp);
+			}
+			if (event.kind === 'right') {
+				mind.cheer();
+				trail.burst(body.x, body.y, 8);
+			}
+			if (event.kind === 'wrong') mind.sigh();
+		});
+
+		// A press right on it (not on something of the page's): it comes to talk.
+		/** @param {PointerEvent} event */
+		const on_press = (event) => {
+			if (tutor.open || Math.hypot(event.clientX - body.x, event.clientY - body.y) > 30) return;
+			if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, label, [contenteditable="true"]')) return;
+			tutor.start();
+		};
+		addEventListener('pointerdown', on_press, { passive: true });
+
+		// Gone a while (another tab, another app) and back: it's glad.
+		let hidden_at = 0;
+		const on_visibility = () => {
+			if (document.visibilityState === 'hidden') hidden_at = performance.now();
+			else if (hidden_at) mind.welcome((performance.now() - hidden_at) / 1000);
+		};
+		document.addEventListener('visibilitychange', on_visibility);
+
+		let last = performance.now();
+		let time = 0;
+		let frame = 0;
+		/** 0 itself … 1 dimmed and small, keeping out of your way */
+		let hush = 0;
+		/** @type {Element | null} what it's coming up to, and whether it'll go over it */
+		let approached = null;
+		let over_it = false;
+		/** over the page rather than under it */
+		let in_front = false;
+		/** @type {HTMLElement | null} what holds some of its colour, and how much */
+		let tinted = null;
+		let tint = 0;
+		let infuse_from = { x: 0, y: 0 };
+		/** its colour as drawn: paler while some of it is somewhere else */
+		const drawn_color = [0, 0, 0];
+		const tick = (now) => {
+			frame = requestAnimationFrame(tick);
+			const dt = Math.min(0.05, (now - last) / 1000);
+			last = now;
+			time += dt;
+			senses.settle(dt);
+
+			// Talking with you: over to where it talks (beside what you asked about, or just right
+			// of the middle, a little low, so what it says sits in the middle), till you're done.
+			if (tutor.open) mind.talk(tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.55 });
+			else mind.stop_talking();
+			mind.thinking = tutor.busy;
+			tutor.where.x = body.x;
+			tutor.where.y = body.y;
+
+			const intent = mind.think(dt, body, {
+				pointer: senses.pointer,
+				width,
+				height,
+				glow,
+				ease,
+				lead,
+				idle_for: senses.idle_for(),
+				still_for: senses.still_for(),
+				busy: senses.busy(),
+				swirl: senses.swirl(),
+				quiet,
+				find_spots,
+				find_cover,
+				locate
+			});
+			const mood = moods[intent.mood];
+			const pace = calm_motion ? 0.4 : 1;
+			if (intent.jump_to) {
+				// Gone from here in a puff, and out of nowhere there.
+				trail.ring(body.x, body.y);
+				trail.burst(body.x, body.y, 10);
+				body.x = intent.jump_to.x;
+				body.y = intent.jump_to.y;
+				body.vx = body.vy = 0;
+				body.keep_within(width, height);
+				trail.path.length = 0;
+				trail.ring(body.x, body.y);
+				trail.burst(body.x, body.y, 10);
+				sounds.teleport();
+			}
+			// Never aim it at the very edge; its own curve and carry would take it into the wall.
+			const target = { x: Math.min(width - 56, Math.max(56, intent.target.x)), y: Math.min(height - 56, Math.max(56, intent.target.y)) };
+			body.step(dt, target, intent.top_speed * mood.pace * pace, intent.sway * pace, intent.direct);
+			body.shy_of_edges(dt, width, height);
+			if (intent.nudge && !calm_motion) {
+				body.vx += intent.nudge.x;
+				body.vy += intent.nudge.y;
+			}
+			body.keep_within(width, height);
+			// On its own, not with you (by your pointer, talking), celebrating, or hiding.
+			const free_roaming = !intent.cover && !['cling', 'twirl', 'knock', 'joy', 'welcome', 'talk'].includes(mind.state);
+			const look = intent.look_at ?? senses.pointer;
+			if (intent.blink) eyes.blink();
+			eyes.step(dt, intent.looking, { x: look.x - body.x, y: look.y - body.y }, intent);
+			if (intent.emote) emote.show(intent.emote);
+			emote.step(dt);
+			if (!calm_motion) trail.step(dt, { x: body.x, y: body.y, speed: body.speed }, glow);
+
+			company += intent.company;
+			if (intent.caught) {
+				brighten(app.data.wisp, gifts.catch);
+				glow = glow_now(app.data.wisp);
+				trail.burst(body.x, body.y, 12);
+			}
+			if (intent.knock) {
+				// Bounces off your pointer and nudges whatever is under it.
+				body.vx = -intent.knock.dx * 260;
+				body.vy = -intent.knock.dy * 260;
+				trail.ring(intent.knock.x, intent.knock.y);
+				trail.burst(intent.knock.x, intent.knock.y, 8);
+				bump_element(intent.knock);
+				sounds.boop();
+				brighten(app.data.wisp, gifts.catch);
+			}
+			if (intent.bump) {
+				// Bumped something it was playing with: it bounces off, and the thing jolts.
+				body.vx = -intent.bump.dx * 300;
+				body.vy = -intent.bump.dy * 300;
+				trail.ring(intent.bump.x, intent.bump.y);
+				trail.burst(intent.bump.x, intent.bump.y, 6);
+				bump_element(intent.bump);
+				sounds.boop();
+			}
+			if ((mind.state === 'joy' || mind.state === 'welcome') && Math.random() < dt * 2) trail.burst(body.x, body.y, 6);
+
+			const dark = dark_now();
+			blend_toward(color, dark ? mood.dark : mood.light, Math.min(1, dt * 1.5));
+			const shimmer = 1 - mood.flicker * 0.25 * (0.5 + 0.5 * Math.sin(time * 7.3) * Math.sin(time * 3.1));
+
+			// While you're busy and it's only drifting (no eyes, nothing to show), it tucks its
+			// light in close and holds still-er; it opens back up slowly once you pause.
+			const idle_drift = (mind.state === 'wander' || mind.state === 'rest') && eyes.open < 0.1 && emote.alpha === 0;
+			const want_hush = (idle_drift && senses.busy() > 0.3) ? 1 : 0;
+			hush += (want_hush - hush) * Math.min(1, dt * (want_hush ? 1.6 : 0.6));
+
+			// It lives behind the page: things on it cover it as it drifts past. Coming up to one,
+			// now and then it floats over it instead. With you or celebrating, it's in front;
+			// hiding, behind. It only changes sides away from things, so nothing pops.
+			const near = obstacles.find((box) => body.x > box.left - 60 && body.x < box.right + 60 && body.y > box.top - 60 && body.y < box.bottom + 60);
+			if (near?.element !== approached) {
+				approached = near?.element ?? null;
+				over_it = Math.random() < 0.25;
+			}
+			const want_front = intent.cover ? false : !free_roaming || (!!near && over_it);
+			if (want_front !== in_front && (!near || !free_roaming)) {
+				in_front = want_front;
+				canvas.classList.toggle('front', in_front);
+			}
+
+			// Its colour, poured into something and drawn back: a thread of specks runs between
+			// them, out while it pours, home while it takes it back.
+			if (intent.infuse && intent.infuse.element !== tinted) {
+				tinted = /** @type {HTMLElement} */ (intent.infuse.element);
+				// It flows in from the side the wisp is on (and drains back there).
+				const box = tinted.getBoundingClientRect();
+				infuse_from = { x: Math.min(box.width, Math.max(0, body.x - box.left)), y: Math.min(box.height, Math.max(0, body.y - box.top)) };
+			}
+			tint += ((intent.infuse?.amount ?? 0) - tint) * Math.min(1, dt * 6);
+			if (tinted) {
+				infuse(tinted, tint, color, infuse_from);
+				if (tint < 0.005) tinted = null;
+			}
+			if (intent.infuse && tinted && !calm_motion && Math.random() < dt * 14) {
+				const box = tinted.getBoundingClientRect();
+				const there = { x: box.left + Math.random() * box.width, y: box.top + Math.random() * box.height };
+				const here = { x: body.x, y: body.y };
+				if (intent.infuse.taking) trail.stream(there, here);
+				else if (intent.infuse.amount < 1) trail.stream(here, there);
+			}
+
+			// Squeezing hard, it shivers.
+			const shiver = calm_motion ? 0 : Math.sin(time * 60) * eyes.squint * 1.6;
+
+			// Some of its colour is out in something: it's that much paler till it's back.
+			const gray = (color[0] + color[1] + color[2]) / 3;
+			for (let i = 0; i < 3; i++) drawn_color[i] = color[i] + (gray - color[i]) * tint * 0.75;
+
+			ctx.clearRect(0, 0, width, height);
+			draw_wisp(ctx, {
+				x: body.x + shiver,
+				y: body.y,
+				vx: body.vx,
+				vy: body.vy,
+				time,
+				color: drawn_color,
+				glow,
+				shimmer,
+				dark,
+				trail,
+				eyes,
+				emote,
+				presence: intent.presence,
+				hush
+			});
+		};
+		// It waits for the page to finish loading, and a moment more, before it comes in.
+		/** @type {ReturnType<typeof setTimeout> | undefined} */
+		let entrance;
+		const come_in = () => (entrance = setTimeout(() => (frame = requestAnimationFrame(tick)), calm_motion ? 0 : 500));
+		if (document.readyState === 'complete') come_in();
+		else addEventListener('load', come_in, { once: true });
+
+		return () => {
+			clearTimeout(entrance);
+			removeEventListener('load', come_in);
+			cancelAnimationFrame(frame);
+			clearInterval(every_second);
+			clearInterval(every_glance);
+			clearInterval(every_moment);
+			clearInterval(every_while);
+			keep_company();
+			stop_listening();
+			senses.stop();
+			wear_colour(null);
+			infuse(null, 0, color);
+			removeEventListener('resize', fit);
+			removeEventListener('scroll', drift);
+			removeEventListener('pointerdown', on_press);
+			document.removeEventListener('visibilitychange', on_visibility);
+		};
+	});
+</script>
+
+<canvas bind:this={canvas} class="wisp" aria-hidden="true"></canvas>
+
+<style>
+	/* Under the page (anything with a background covers it), or over it. */
+	.wisp {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		z-index: -1;
+		pointer-events: none;
+	}
+	.wisp:global(.front) {
+		z-index: 40;
+	}
+</style>

@@ -1,21 +1,17 @@
 <script>
 	import { enhance } from '$app/forms';
-	import { onMount } from 'svelte';
-	import Icon from '#lib/components/Icon.svelte';
-	import { i18n, t } from '#lib/i18n.svelte.js';
+	import { shake } from '#lib/ui/motion.js';
+	import { t, set_language } from '#lib/ui/words.svelte.js';
 
 	let { data, form } = $props();
-
+	// svelte-ignore state_referenced_locally
+	set_language(data.language);
 	let busy = $state(false);
-	let shakeKey = $state(0);
+	/** @type {HTMLFormElement | undefined} */
+	let box = $state();
 
 	$effect(() => {
-		if (form?.error) shakeKey++;
-	});
-
-	onMount(() => {
-		const lang = localStorage.getItem('hub-lang');
-		if (lang) i18n.lang = lang;
+		if (form?.error) shake(box);
 	});
 
 	const submit = () => {
@@ -30,79 +26,35 @@
 <svelte:head><title>{t('sign in')}</title></svelte:head>
 
 <main>
-	{#key shakeKey}
-		<form method="POST" action="?/login" use:enhance={submit} class="box" class:shake={shakeKey > 0}>
-			<h1 class="headline">{t('welcome back')}</h1>
-
-			<div class="field">
-				<label class="label" for="name">{t('name')}</label>
-				<!-- svelte-ignore a11y_autofocus -->
-				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="name" class="input" name="who" autocapitalize="none" spellcheck="false" value={form?.name ?? ''} required autofocus />
-			</div>
-
-			<div class="field">
-				<label class="label" for="pw">{t('access code')}</label>
-				<input autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" id="pw" class="input" name="code" autocapitalize="none" spellcheck="false" />
-			</div>
-
-			{#if form?.error}
-				<p class="error" role="alert"><Icon name="alert" /> {t(form.error)}</p>
-			{/if}
-
-			<button class="btn btn-primary btn-block" disabled={busy}>
-				{#if busy}<span class="spinner" aria-hidden="true"></span>{/if}
-				{t('sign in')}
-			</button>
-			<button class="btn btn-ghost btn-block" formaction="?/guest" formnovalidate disabled={busy}>{t('continue as guest')}</button>
-		</form>
-	{/key}
+	<form method="POST" use:enhance={submit} bind:this={box}>
+		<!-- svelte-ignore a11y_autofocus -->
+		<input class="input" name="name" placeholder={t('name')} aria-label={t('name')} value={form?.name ?? ''} autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus />
+		<input class="input" name="code" type="password" placeholder={t('access code')} aria-label={t('access code')} autocomplete="current-password" required />
+		{#if form?.error}<p class="error" role="alert">{t(form.error, form)}</p>{/if}
+		<button class="button primary" disabled={busy}>{t('sign in')}</button>
+	</form>
 </main>
+
 <style>
 	main {
-		position: relative;
 		min-height: 100dvh;
 		display: grid;
 		place-items: center;
-		padding: var(--space-6);
+		padding: var(--space_6);
 	}
-	/* No card: the form sits directly on the soil, left-aligned in a narrow column. */
-	.box {
-		width: min(360px, 100%);
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-	.headline {
-		margin: 0 0 var(--space-6);
-		font-size: var(--text-2xl);
-		letter-spacing: var(--track-2xl);
-	}
-	.field {
+	form {
+		width: min(340px, 100%);
 		display: grid;
+		gap: var(--space_3);
 	}
 	.error {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--c-danger);
-		background: var(--c-danger-soft);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-full);
-		animation: fade-in var(--dur-base) var(--ease-out);
+		padding: var(--space_3) var(--space_5);
+		border-radius: var(--radius_full);
+		background: var(--bad_soft);
+		color: var(--bad);
+		font-size: var(--text_small);
 	}
-	.btn-primary {
-		margin-top: var(--space-2);
-	}
-	.btn-ghost {
-		margin-top: calc(var(--space-2) * -1);
-	}
-	.spinner {
-		width: 14px;
-		height: 14px;
-		border-radius: 50%;
-		border: 2px solid currentColor;
-		border-right-color: transparent;
-		animation: spin 700ms linear infinite;
+	.primary {
+		margin-top: var(--space_2);
 	}
 </style>
