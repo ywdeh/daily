@@ -2,7 +2,7 @@
 // a one-off shows from its day until the day it's done.
 const new_id = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
-export function is_done(data, task, day) {
+function is_done(data, task, day) {
 	if (task.daily) return data.done_daily[day]?.includes(task.id) ?? false;
 	return task.done_on !== null && task.done_on <= day;
 }

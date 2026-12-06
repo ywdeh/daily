@@ -38,16 +38,6 @@
 		on_choose={(value) => (settings.language = value)}
 	/>
 	<ChoiceRow
-		label={t('theme')}
-		value={settings.theme}
-		options={[
-			{ value: 'system', label: t('device') },
-			{ value: 'dark', label: t('night') },
-			{ value: 'light', label: t('day') }
-		]}
-		on_choose={(value) => (settings.theme = value)}
-	/>
-	<ChoiceRow
 		label={t('sound')}
 		value={settings.sound}
 		options={[

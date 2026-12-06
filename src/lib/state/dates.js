@@ -3,7 +3,7 @@ import { t, count, date_locale } from '#lib/ui/words.svelte.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
-export const to_key = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const to_key = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 /** Parsed at local noon, so daylight-saving shifts never move the day. */
 export function from_key(key) {

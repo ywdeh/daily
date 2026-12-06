@@ -3,16 +3,12 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<meta name="color-scheme" content="dark light" />
+		<meta name="color-scheme" content="dark" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<script>
-			// The theme before the first paint, so there's no flash.
 			try {
-				var theme = localStorage.getItem('daily_theme') || 'system';
-				var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-				document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-				// What the old app kept in the browser: gone, like the rest of it.
-				['hub-theme', 'hub-accent', 'hub-lang', 'hub-panel-note'].forEach(function (key) { localStorage.removeItem(key); });
+				// What older versions kept in the browser: gone, like the rest of it.
+				['hub-theme', 'hub-accent', 'hub-lang', 'hub-panel-note', 'daily_theme'].forEach(function (key) { localStorage.removeItem(key); });
 			} catch (e) {}
 		</script>
 		<style>

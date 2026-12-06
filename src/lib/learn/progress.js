@@ -6,7 +6,7 @@
 import { add_days } from '#lib/state/dates.js';
 
 /** Days until an item comes up again, by box. A right answer moves it up a box; a miss, back to 0. */
-export const review_gaps = [0, 1, 2, 4, 8, 16, 32];
+const review_gaps = [0, 1, 2, 4, 8, 16, 32];
 
 const empty = () => ({ lessons: {}, checkpoints: {}, items: {}, days: {} });
 const nothing_yet = Object.freeze(empty());
@@ -45,7 +45,7 @@ export function pass_checkpoint(data, course_id, unit_id, today) {
 export const finish_practice = count_session;
 
 /** @param {import('./build_course.js').PathStep} step */
-export const is_step_done = (progress, step) => !!(step.kind === 'lesson' ? progress.lessons[step.id] : progress.checkpoints[step.id]);
+const is_step_done = (progress, step) => !!(step.kind === 'lesson' ? progress.lessons[step.id] : progress.checkpoints[step.id]);
 
 /** Where you are on the path: the first step not done (the path's length once it's all done). */
 export function current_index(course, progress) {
@@ -69,7 +69,7 @@ export function due_items(course, progress, today, limit = Infinity) {
 }
 
 export const lessons_done = (course, progress) => course.lessons.filter((l) => progress.lessons[l.id]).length;
-export const words_met = (course, progress) => Object.keys(progress.items).filter((id) => course.item_by_id[id]).length;
+const words_met = (course, progress) => Object.keys(progress.items).filter((id) => course.item_by_id[id]).length;
 
 /** How far through a course you are, 0 to 100: the path's steps done, or for a range, its items met. */
 export function percent_done(course, progress) {

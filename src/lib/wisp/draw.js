@@ -1,7 +1,9 @@
-// Painting the wisp: light with no edge anywhere. A wide faint haze, a warmer bloom, a small
-// hot centre, each fading out like a soft glow does (a bell curve, not a ring), stretched a
-// little the way it moves and breathing slowly. Then its specks, its rings, maybe its eyes,
-// and maybe a sign over it. On a dark page light adds up; on a light page it's a mist.
+// Painting the wisp: light with no edge anywhere. A wide faint haze, a lumpy bloom, a few
+// faint brush strokes (./brush.js) swirling inside it for a touch of paint, and a small hot
+// centre. Its trail is brushed on, and what it sheds are little four-pointed stars. Then
+// maybe its eyes, and maybe a sign over it. On the dark page its light adds up.
+
+import { dab_kinds, dab_width, dabs_in } from './brush.js';
 
 const rgba = (rgb, alpha) => `rgba(${rgb[0] | 0}, ${rgb[1] | 0}, ${rgb[2] | 0}, ${Math.max(0, alpha)})`;
 
@@ -24,30 +26,89 @@ const whiten = (rgb, amount) => rgb.map((c) => c + (255 - c) * amount);
 /** Smooth wandering noise, about -1…1: a few sines at odd rates, offset by seed. */
 const noise = (t, seed) => (Math.sin(t * 1.7 + seed) * 0.5 + Math.sin(t * 2.9 + seed * 1.3) * 0.3 + Math.sin(t * 5.3 + seed * 0.7) * 0.2);
 
+/** A steady pseudo-random 0…1 for a number (the same every time). */
+const fixed = (n) => {
+	const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+	return s - Math.floor(s);
+};
+
+/**
+ * Its brush strokes, laid out once: where each sits round its middle (angle, how far out
+ * as a share of its size), how big, which brush, and which way it leans off the swirl.
+ * All inside its bloom: most pale, a few at the heart palest of all.
+ * @type {{ angle: number, out: number, size: number, kind: number, lean: number, tone: number, seed: number }[]}
+ */
+const strokes = [
+	...Array.from({ length: 14 }, (_, i) => ({ angle: fixed(i + 200) * Math.PI * 2, out: 0.1 + fixed(i + 240) * 0.4, size: 0.5 + fixed(i + 280) * 0.35, kind: (i + 2) % dab_kinds, lean: (fixed(i + 320) - 0.5) * 1.8, tone: 1, seed: i * 5.1 + 100 })),
+	...Array.from({ length: 4 }, (_, i) => ({ angle: (i / 4) * Math.PI * 2 + fixed(i + 400), out: fixed(i + 440) * 0.15, size: 0.45 + fixed(i + 480) * 0.2, kind: (i + 4) % dab_kinds, lean: fixed(i + 520) * Math.PI, tone: 2, seed: i * 3.7 + 200 }))
+];
+
+/**
+ * Its body, in brush strokes swirling slowly round (x, y), `size` across, smeared back a
+ * little the way it's going.
+ */
+function paint_body(ctx, { x, y, size, color, strength, time, breath, vx, vy, restless }) {
+	const tones = [dabs_in(color), dabs_in(whiten(color, 0.3)), dabs_in(whiten(color, 0.7))];
+	const strengths = [0, 0.16, 0.3];
+	const smear = Math.min(1, Math.hypot(vx, vy) / 500);
+	const back = Math.atan2(-vy, -vx);
+	for (const stroke of strokes) {
+		// Round it goes, slowly, each stroke swaying a little on its own.
+		const angle = stroke.angle + time * 0.25 + noise(time * 0.5, stroke.seed) * 0.25 * restless;
+		const reach = stroke.out * size * breath * (1 + noise(time * 0.7, stroke.seed + 9) * 0.08 * restless);
+		const trail_off = smear * stroke.out * size * 0.6;
+		const sx = x + Math.cos(angle) * reach + Math.cos(back) * trail_off;
+		const sy = y + Math.sin(angle) * reach + Math.sin(back) * trail_off;
+		const length = stroke.size * size * breath;
+		const scale = length / dab_width;
+		ctx.save();
+		ctx.translate(sx, sy);
+		// Along the swirl (across from the middle), leaning a little; moving, they turn to
+		// lie along the way it's going.
+		const swirl = angle + Math.PI / 2 + stroke.lean;
+		ctx.rotate(swirl + (back - swirl) * smear * 0.6 * Math.min(1, stroke.out * 2));
+		ctx.scale(scale * (1 + smear * 0.4), scale);
+		ctx.globalAlpha = Math.max(0, strengths[stroke.tone] * strength * (0.8 + noise(time * 0.9, stroke.seed + 3) * 0.2));
+		ctx.drawImage(tones[stroke.tone][stroke.kind], -dab_width / 2, -dab_width / 4);
+		ctx.restore();
+	}
+	ctx.globalAlpha = 1;
+}
+
+/** A little four-pointed star, its sides curving in, like a painted twinkle. */
+function twinkle(ctx, x, y, r) {
+	ctx.beginPath();
+	ctx.moveTo(x, y - r);
+	ctx.quadraticCurveTo(x, y, x + r, y);
+	ctx.quadraticCurveTo(x, y, x, y + r);
+	ctx.quadraticCurveTo(x, y, x - r, y);
+	ctx.quadraticCurveTo(x, y, x, y - r);
+	ctx.fill();
+}
+
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {{
  *   x: number, y: number, vx: number, vy: number, time: number, color: number[], glow: number,
- *   shimmer: number, dark: boolean, trail: import('./trail.js').WispTrail,
+ *   shimmer: number, trail: import('./trail.js').WispTrail,
  *   eyes: import('./eyes.js').WispEyes, emote: import('./emote.js').WispEmote, presence: number,
  *   hush: number
  * }} wisp
  */
-export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, dark, trail, eyes, emote, presence, hush }) {
+export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, trail, eyes, emote, presence, hush }) {
 	// Tucked in (you're busy): its centre stays as bright, but the light around it draws in
 	// close and it flickers less.
 	const spread = 1 - hush * 0.4;
 	const restless = 1 - hush * 0.7;
-	ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+	ctx.globalCompositeOperation = 'lighter';
 	// Specks and rings stay at full strength, so they still show while it's gone.
 	const trail_strength = (0.35 + glow * 0.65) * shimmer;
 
+	// What it sheds: little stars, flaring as they go and shrinking away.
 	for (const speck of trail.specks) {
 		const left = 1 - speck.age / speck.life;
-		ctx.fillStyle = rgba(color, left * 0.6 * trail_strength);
-		ctx.beginPath();
-		ctx.arc(speck.x, speck.y, speck.size * (0.4 + left * 0.6), 0, Math.PI * 2);
-		ctx.fill();
+		ctx.fillStyle = rgba(whiten(color, 0.35), left * 0.75 * trail_strength);
+		twinkle(ctx, speck.x, speck.y, speck.size * 1.9 * (0.35 + left * 0.65) * (1 + Math.sin(speck.age * 14) * 0.18));
 	}
 	for (const ring of trail.rings) {
 		const p = ring.age / ring.life;
@@ -66,15 +127,16 @@ export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, dark,
 	// Winking out, it shrinks to a point as it fades; popping back, it swells from one.
 	const breath = (1 + Math.sin(time * 1.7) * 0.05 + Math.sin(time * 0.6) * 0.03) * (0.25 + presence * 0.75);
 	const travel = Math.min(1, Math.hypot(vx, vy) / 700);
+	// The light around it stays soft: a wide faint haze, and a bloom of a few glows
+	// drifting round the middle on their own, so its shape is lumpy and shifting, like a
+	// flame. Only inside it, faintly, a few brush strokes swirl, for a touch of paint.
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.scale(breath, breath);
-	soft_glow(ctx, (60 + glow * 90) * spread, color, (dark ? 0.16 : 0.12) * strength * (1 - travel * 0.4), 2.4);
+	soft_glow(ctx, (60 + glow * 90) * spread, color, 0.16 * strength * (1 - travel * 0.4), 2.4);
 	ctx.restore();
-	draw_streak(ctx, trail.path, color, strength, glow, dark);
+	draw_streak(ctx, trail.path, color, strength, glow);
 
-	// The bloom isn't one round glow but a few, each drifting around the middle on its
-	// own, so its shape is lumpy and always shifting, like a flame.
 	const bloom = (20 + glow * 16) * (1 - hush * 0.3);
 	const lumps = 4;
 	for (let i = 0; i < lumps; i++) {
@@ -82,32 +144,34 @@ export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, dark,
 		ctx.translate(x + noise(time * 1.3, i * 7.1) * bloom * 0.45 * restless, y + noise(time * 1.3, i * 3.7 + 50) * bloom * 0.4 * restless);
 		ctx.scale(breath, breath);
 		const size = bloom * (0.75 + 0.25 * noise(time * 2, i * 11));
-		soft_glow(ctx, size, whiten(color, 0.15), ((dark ? 0.5 : 0.32) * strength * (1 - travel * 0.35) * 1.6) / lumps, 2.1);
+		soft_glow(ctx, size, whiten(color, 0.15), (0.5 * strength * (1 - travel * 0.35) * 1.6) / lumps, 2.1);
 		ctx.restore();
 	}
+	paint_body(ctx, { x, y, size: bloom * 0.9, color, strength: strength * (1 - travel * 0.3), time, breath, vx, vy, restless });
 
 	// The centre: small and bright, still without an edge, trembling a little.
 	ctx.save();
 	ctx.translate(x + noise(time * 3, 90) * 1.2, y + noise(time * 3, 130) * 1.2);
 	ctx.scale(breath, breath);
 	const core = 6 + glow * 3 + eyes.open * 5;
-	soft_glow(ctx, core * 1.8 * (1 + noise(time * 4, 170) * 0.08), dark ? whiten(color, 0.75) : color.map((c) => c * 0.8), (dark ? 0.95 : 0.85) * strength, 1.9);
+	soft_glow(ctx, core * 1.8 * (1 + noise(time * 4, 170) * 0.08), whiten(color, 0.75), 0.95 * strength, 1.9);
 	ctx.restore();
 
-	// Sparks: tiny points flaring and dying inside the glow, new ones every frame.
-	const sparks = Math.round((3 + glow * 5) * restless);
-	for (let i = 0; i < sparks; i++) {
-		const angle = Math.random() * Math.PI * 2;
-		const reach = Math.sqrt(Math.random()) * bloom * 1.1;
-		ctx.fillStyle = rgba(dark ? whiten(color, 0.5) : color, Math.random() * 0.45 * strength);
-		ctx.beginPath();
-		ctx.arc(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 0.6 + Math.random() * 1.1, 0, Math.PI * 2);
-		ctx.fill();
+	// Sparkles: a few tiny stars in its light, each lasting a moment, then one elsewhere.
+	const sparkles = Math.round((2 + glow * 3) * restless);
+	for (let i = 0; i < sparkles; i++) {
+		const beat = time * 0.9 + i * 0.37;
+		const which = Math.floor(beat);
+		const life = beat - which;
+		const angle = fixed(which * 13 + i) * Math.PI * 2;
+		const reach = (0.4 + fixed(which * 7 + i) * 0.8) * bloom;
+		ctx.fillStyle = rgba(whiten(color, 0.6), Math.sin(life * Math.PI) * 0.7 * strength);
+		twinkle(ctx, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 1.5 + Math.sin(life * Math.PI) * 2.2);
 	}
 
 	ctx.globalCompositeOperation = 'source-over';
 	if (eyes.open > 0.02 && presence > 0.5) draw_eyes(ctx, x, y, core * breath, eyes);
-	if (emote.alpha > 0) draw_emote(ctx, x, y - core - 22 - emote.rise, emote, color, dark);
+	if (emote.alpha > 0) draw_emote(ctx, x, y - core - 22 - emote.rise, emote, color);
 }
 
 /**
@@ -115,7 +179,7 @@ export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, dark,
  * brightest at the wisp and narrowing to nothing behind, fading as it goes. A soft wide
  * glow and a brighter core inside it, each a single outline, so it never beads or steps.
  */
-function draw_streak(ctx, path, color, strength, glow, dark) {
+function draw_streak(ctx, path, color, strength, glow) {
 	if (path.length < 3) return;
 	let length = 0;
 	for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
@@ -128,10 +192,40 @@ function draw_streak(ctx, path, color, strength, glow, dark) {
 	ctx.save();
 	ctx.shadowColor = rgba(color, 0.6 * alpha);
 	ctx.shadowBlur = 18;
-	tapered(ctx, path, base * 2.3, color, (dark ? 0.28 : 0.2) * alpha);
-	ctx.shadowBlur = 6;
-	tapered(ctx, path, base * 0.6, dark ? whiten(color, 0.6) : color, (dark ? 0.6 : 0.4) * alpha);
+	tapered(ctx, path, base * 2.3, color, 0.2 * alpha);
 	ctx.restore();
+	brushed(ctx, path, base, whiten(color, 0.45), 0.6 * alpha);
+}
+
+/**
+ * Brush strokes laid along `path` (oldest first), each lying the way it runs: long and
+ * full at the wisp, thinning and fading toward the tail, like the streak of a painted comet.
+ */
+function brushed(ctx, path, base, rgb, alpha) {
+	const brushes = dabs_in(rgb);
+	const n = path.length;
+	// Walk back from the head a stroke's spacing at a time.
+	let carried = 0;
+	let count = 0;
+	for (let i = n - 1; i > 0; i--) {
+		const a = path[i];
+		const b = path[i - 1];
+		carried += Math.hypot(a.x - b.x, a.y - b.y);
+		if (carried < 5) continue;
+		carried = 0;
+		const t = i / (n - 1);
+		const ahead = path[Math.min(n - 1, i + 4)];
+		const behind = path[Math.max(0, i - 4)];
+		const length = base * (2 + t * 5);
+		ctx.save();
+		ctx.translate(a.x, a.y);
+		ctx.rotate(Math.atan2(ahead.y - behind.y, ahead.x - behind.x));
+		ctx.scale(length / dab_width, (base * (0.8 + t * 1.6)) / (dab_width / 2));
+		ctx.globalAlpha = alpha * Math.pow(t, 1.4);
+		ctx.drawImage(brushes[count++ % dab_kinds], -dab_width / 2, -dab_width / 4);
+		ctx.restore();
+	}
+	ctx.globalAlpha = 1;
 }
 
 /** A smooth curve through `points` (Catmull-Rom), with `between` more points in each gap. */
@@ -213,7 +307,7 @@ function draw_eyes(ctx, x, y, core, eyes) {
 	// Its head tipped: the pair turns around the middle.
 	ctx.translate(x, y);
 	ctx.rotate(eyes.tilt);
-	ctx.fillStyle = `rgba(20, 22, 30, ${0.85 * eyes.open * eyes.lid})`;
+	ctx.fillStyle = `rgba(32, 24, 44, ${0.85 * eyes.open * eyes.lid})`;
 	for (const side of [-1, 1]) {
 		ctx.beginPath();
 		ctx.ellipse(side * gap + shift_x, shift_y - core * 0.05, width, height, 0, 0, Math.PI * 2);
@@ -229,7 +323,7 @@ function draw_content(ctx, x, y, core, eyes) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.rotate(eyes.tilt);
-	ctx.strokeStyle = `rgba(20, 22, 30, ${0.92 * eyes.open})`;
+	ctx.strokeStyle = `rgba(32, 24, 44,${0.92 * eyes.open})`;
 	ctx.lineWidth = Math.max(2.4, core * 0.2);
 	ctx.lineCap = 'round';
 	for (const side of [-1, 1]) {
@@ -247,7 +341,7 @@ function draw_asleep(ctx, x, y, core, eyes) {
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.rotate(eyes.tilt);
-	ctx.strokeStyle = `rgba(20, 22, 30, ${0.8 * eyes.asleep})`;
+	ctx.strokeStyle = `rgba(32, 24, 44,${0.8 * eyes.asleep})`;
 	ctx.lineWidth = Math.max(2, core * 0.17);
 	ctx.lineCap = 'round';
 	for (const side of [-1, 1]) {
@@ -263,7 +357,7 @@ function draw_squeezed(ctx, x, y, core, eyes) {
 	const gap = core * 0.46;
 	const size = core * 0.27;
 	ctx.save();
-	ctx.strokeStyle = `rgba(20, 22, 30, ${0.92 * eyes.open})`;
+	ctx.strokeStyle = `rgba(32, 24, 44,${0.92 * eyes.open})`;
 	ctx.lineWidth = Math.max(2.4, core * 0.2);
 	ctx.lineCap = 'round';
 	ctx.lineJoin = 'round';
@@ -284,7 +378,7 @@ function draw_squeezed(ctx, x, y, core, eyes) {
  * The sign over it, glowing in its colour, each with a little life of its own: it pops in,
  * then ? tilts back and forth, ! jolts, ♪ bobs along, … types itself out, ♥ beats.
  */
-function draw_emote(ctx, x, y, emote, color, dark) {
+function draw_emote(ctx, x, y, emote, color) {
 	const t = emote.age;
 	// A springy pop in: over-big, then settling.
 	const pop = t < 0.45 ? 1 + Math.sin(Math.min(1, t / 0.45) * Math.PI) * 0.35 * (1 - t / 0.45) : 1;
@@ -329,7 +423,7 @@ function draw_emote(ctx, x, y, emote, color, dark) {
 	ctx.textBaseline = 'middle';
 	ctx.shadowColor = rgba(color, 0.8 * emote.alpha);
 	ctx.shadowBlur = 12;
-	ctx.fillStyle = rgba(dark ? whiten(color, 0.4) : color, emote.alpha);
+	ctx.fillStyle = rgba(whiten(color, 0.4), emote.alpha);
 	ctx.fillText(text, 0, 0);
 	ctx.restore();
 }

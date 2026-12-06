@@ -29,7 +29,7 @@ function distance(a, b) {
 }
 
 /** What an answer should match: the text and its alternatives, or for reading, how it's read. */
-export const answers_for = (item) => (item.reading ? [item.meaning] : [item.text, ...item.alt]);
+const answers_for = (item) => (item.reading ? [item.meaning] : [item.text, ...item.alt]);
 
 /**
  * How `input` did against `item`: the verdict, the answer it should be, and what was given.

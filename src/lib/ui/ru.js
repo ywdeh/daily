@@ -23,10 +23,6 @@ export const ru = {
 
 	// settings
 	language: 'язык',
-	theme: 'тема',
-	device: 'как в системе',
-	night: 'ночь',
-	day: 'день',
 	sound: 'звук',
 	on: 'вкл',
 	off: 'выкл',

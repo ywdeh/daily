@@ -38,8 +38,7 @@
 		const trail = new WispTrail();
 		const emote = new WispEmote();
 		const senses = track_pointer();
-		const dark_now = () => document.documentElement.dataset.theme !== 'light';
-		const color = [...(dark_now() ? moods.calm.dark : moods.calm.light)];
+		const color = [...moods.calm.color];
 
 		let width = 0;
 		let height = 0;
@@ -242,7 +241,6 @@
 			}
 			if ((mind.state === 'joy' || mind.state === 'welcome') && Math.random() < dt * 2) trail.burst(body.x, body.y, 6);
 
-			const dark = dark_now();
 			// Its colour follows a mood only once it's lasted a while: a passing one (a right
 			// or wrong answer, a glance) only tints it a little, so it never flickers from
 			// colour to colour as moods come and go.
@@ -254,8 +252,7 @@
 			const settled = moods[settled_mood];
 			const passing = Math.min(1, mood_for / 1.6) * 0.45;
 			for (let i = 0; i < 3; i++) {
-				const from = dark ? settled.dark[i] : settled.light[i];
-				mood_color[i] = from + ((dark ? mood.dark[i] : mood.light[i]) - from) * passing;
+				mood_color[i] = settled.color[i] + (mood.color[i] - settled.color[i]) * passing;
 			}
 			blend_toward(color, mood_color, Math.min(1, dt * 0.8));
 			const shimmer = 1 - mood.flicker * 0.25 * (0.5 + 0.5 * Math.sin(time * 7.3) * Math.sin(time * 3.1));
@@ -313,7 +310,6 @@
 				color: drawn_color,
 				glow,
 				shimmer,
-				dark,
 				trail,
 				eyes,
 				emote,

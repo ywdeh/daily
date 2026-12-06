@@ -4,7 +4,6 @@
 	import { goto } from '$app/navigation';
 	import { AppState, set_app } from '#lib/state/app_state.svelte.js';
 	import { start_clock } from '#lib/state/clock.svelte.js';
-	import { apply_theme } from '#lib/ui/theme.js';
 	import { set_sounds } from '#lib/ui/sounds.js';
 	import { set_language, words } from '#lib/ui/words.svelte.js';
 	import { session } from '#lib/learn/session.svelte.js';
@@ -34,7 +33,6 @@
 		if (tracking) app.save_soon();
 		tracking = true;
 	});
-	$effect(() => apply_theme(app.data.settings.theme));
 	$effect(() => set_sounds(app.data.settings.sound));
 	// The language at once, so the page arrives in it; then as it's changed.
 	// svelte-ignore state_referenced_locally

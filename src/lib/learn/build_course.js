@@ -34,7 +34,7 @@ export const unit = (id, title, level, lessons, options = {}) => ({ id, title, l
 export const lesson = (id, title, items) => ({ id, title, items });
 
 /** An item's id: its text, lowercase, without punctuation. */
-export const item_key = (text) =>
+const item_key = (text) =>
 	text.normalize('NFC').toLowerCase().replace(/[.,!?;:"“”„'’()…]/g, '').replace(/\s+/g, ' ').trim();
 
 /**

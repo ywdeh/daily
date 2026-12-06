@@ -3,15 +3,13 @@
 
 /** @type {HTMLElement | null} what holds its colour now */
 let infused = null;
-/** @type {{ flood: Element, blend: Element, mix: Element } | null} the filter that tints it, made once */
+/** @type {{ flood: Element, mix: Element } | null} the filter that tints it, made once */
 let tint = null;
 
 /**
  * An SVG filter giving whatever it's on the wisp's colour, only where the element itself is
- * drawn (so nothing see-through fills in), mixed in by `amount`. On a dark page it's
- * multiplied in, so the light things (words, marks) become exactly the wisp's colour and
- * the dark stays dark; on a light page, where that would fill whole buttons, each pixel
- * keeps how light it is and takes the colour's hue and saturation instead.
+ * drawn (so nothing see-through fills in), mixed in by `amount`. It's multiplied in, so
+ * the light things (words, marks) become exactly the wisp's colour and the dark stays dark.
  */
 function make_tint() {
 	const ns = 'http://www.w3.org/2000/svg';
@@ -20,12 +18,12 @@ function make_tint() {
 	svg.style.cssText = 'position: absolute; width: 0; height: 0; overflow: hidden';
 	svg.innerHTML = `<filter id="wisp_tint" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
 		<feFlood flood-color="rgb(0 0 0)" result="colour" />
-		<feBlend in="colour" in2="SourceGraphic" mode="color" result="tinted" />
+		<feBlend in="colour" in2="SourceGraphic" mode="multiply" result="tinted" />
 		<feComposite in="tinted" in2="SourceGraphic" operator="in" result="kept" />
 		<feComposite in="kept" in2="SourceGraphic" operator="arithmetic" k1="0" k2="0" k3="1" k4="0" />
 	</filter>`;
 	document.body.append(svg);
-	return { flood: svg.querySelector('feFlood'), blend: svg.querySelector('feBlend'), mix: svg.querySelector('feComposite[operator="arithmetic"]') };
+	return { flood: svg.querySelector('feFlood'), mix: svg.querySelector('feComposite[operator="arithmetic"]') };
 }
 
 /**
@@ -46,14 +44,13 @@ export function infuse(element, amount, rgb) {
 		infused = element;
 		element.style.filter = 'url(#wisp_tint)';
 	}
-	tint.blend.setAttribute('mode', document.documentElement.dataset.theme === 'light' ? 'color' : 'multiply');
 	tint.flood.setAttribute('flood-color', `rgb(${rgb[0] | 0} ${rgb[1] | 0} ${rgb[2] | 0})`);
 	const k = Math.min(1, amount);
 	tint.mix.setAttribute('k2', k.toFixed(3));
 	tint.mix.setAttribute('k3', (1 - k).toFixed(3));
 }
 
-/** The page's accent becomes the wisp's colour; null gives it back to the theme. @param {number[] | null} rgb */
+/** The page's accent becomes the wisp's colour; null gives it back to the page's own. @param {number[] | null} rgb */
 export function wear_colour(rgb) {
 	const root = document.documentElement;
 	if (!rgb) return root.style.removeProperty('--accent');

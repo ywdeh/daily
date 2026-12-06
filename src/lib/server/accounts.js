@@ -5,7 +5,7 @@ import { check_code, random_hex, sha256 } from './passwords.js';
 export const session_cookie = 'daily_session';
 export const session_max_age = 60 * 60 * 24 * 30; // 30 days
 
-export async function find_account(name) {
+async function find_account(name) {
 	const row = await get_one('SELECT id, hash FROM accounts WHERE name = ?', String(name).trim().toLowerCase());
 	return row ?? null;
 }

@@ -14,6 +14,20 @@
 	// It shows once the wisp is there (it pops over first, from far off); if the wisp
 	// can't come (not shown, or held up), soon anyway.
 	let ready = $state(false);
+	// No scrollbar: where there's more above or below, the words fade out at that edge instead.
+	let more_above = $state(false);
+	let more_below = $state(false);
+	function see_edges() {
+		if (!words) return;
+		more_above = words.scrollTop > 2;
+		more_below = words.scrollHeight - words.scrollTop - words.clientHeight > 2;
+	}
+	// Words come in, answers unfold: the edges are seen again as the flow changes size.
+	function watch_size(node) {
+		const watch = new ResizeObserver(see_edges);
+		watch.observe(node);
+		return () => watch.disconnect();
+	}
 	$effect(() => {
 		if (!tutor.open) return void (ready = false);
 		if (tutor.arrived) return void (ready = true);
@@ -208,7 +222,8 @@
 	<div class="bubble" bind:this={bubble} role="dialog" aria-label={t('talking with the wisp')} data-wisp-talk data-side="left" out:fade={{ duration: calm ? 0 : 140 }}>
 		<!-- In the corner, always in reach however far down you've read; the words flow round it. -->
 		<button class="icon_button done" type="button" onclick={() => tutor.end()} aria-label={t('done talking')} data-tip={t('done')} data-key="esc"><Icon name="close" size={14} /></button>
-		<div class="words" bind:this={words} aria-live="polite">
+		<div class="words" class:more_above class:more_below bind:this={words} onscroll={see_edges} aria-live="polite">
+			<div class="flow" {@attach watch_size}>
 			{#if !history.length}<span class="room_for_done" aria-hidden="true"></span>{/if}
 			{#if history.length}
 				<!-- Earlier exchanges, folded to what you said; a press opens what it said back. -->
@@ -217,8 +232,8 @@
 						{@const open = !!unfolded[exchange.key]}
 						<div class="past" class:open>
 							<button class="past_ask" type="button" aria-expanded={open} onclick={() => (unfolded[exchange.key] = !open)}>
-								<span class="past_text">{exchange.ask?.shown ?? exchange.ask?.content}</span>
 								<span class="chevron"><Icon name="down" size={14} /></span>
+								<span class="past_text">{exchange.ask?.shown ?? exchange.ask?.content}</span>
 							</button>
 							{#if open}
 								<div class="past_answers" transition:slide={{ duration: calm ? 0 : 180 }}>
@@ -243,6 +258,7 @@
 			{:else if !messages.length}
 				<p class="says">{t('um, hi. ask me anything?')}</p>
 			{/if}
+			</div>
 		</div>
 		<form class="say" onsubmit={(e) => (e.preventDefault(), send())}>
 			<textarea
@@ -326,11 +342,22 @@
 		max-height: min(420px, 100dvh - 240px);
 		overscroll-behavior: contain;
 		overflow: hidden auto;
-		padding: 14px var(--space_3) var(--space_1);
-		/* Scrolled, the words fade out under the top edge (and the ✕) rather than cut off. */
-		mask-image: linear-gradient(to bottom, transparent, #000 12px);
-		scrollbar-width: thin;
-		scrollbar-color: color-mix(in srgb, var(--text) 14%, transparent) transparent;
+		/* The first line sits level with the ✕, the bubble's edge the same all round. */
+		padding: 3px var(--space_3) var(--space_1);
+		/* No scrollbar: the edges fade where there's more to read instead. */
+		scrollbar-width: none;
+		--above: 0px;
+		--below: 0px;
+		mask-image: linear-gradient(to bottom, transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
+	}
+	.words::-webkit-scrollbar {
+		display: none;
+	}
+	.words.more_above {
+		--above: 28px;
+	}
+	.words.more_below {
+		--below: 28px;
 	}
 	/* The ✕'s corner, kept clear on the first line. */
 	.room_for_done {
@@ -394,7 +421,8 @@
 		display: grid;
 		/* Long questions are cut short with … rather than widening the column. */
 		grid-template-columns: minmax(0, 1fr);
-		margin: 0 calc(-1 * var(--space_2)) var(--space_3);
+		/* Pulled up so the first row sits level with the ✕. */
+		margin: -5px calc(-1 * var(--space_2)) var(--space_3);
 		padding-bottom: var(--space_2);
 		border-bottom: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
 	}
@@ -409,9 +437,9 @@
 		font-size: var(--text_small);
 		text-align: left;
 	}
-	/* The first line keeps clear of the ✕. */
+	/* The first one stops short of the ✕ in the corner. */
 	.past:first-child .past_ask {
-		width: calc(100% - 26px);
+		width: calc(100% - 28px);
 	}
 	.past_text {
 		flex: 1;
@@ -434,10 +462,12 @@
 		display: grid;
 		flex: none;
 		opacity: 0.7;
+		/* ▸ folded, ▾ open. */
+		rotate: -90deg;
 		transition: rotate var(--base) var(--ease);
 	}
 	.past.open .chevron {
-		rotate: 180deg;
+		rotate: 0deg;
 	}
 	.past_answers {
 		padding: var(--space_1) var(--space_2) var(--space_3);

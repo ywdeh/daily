@@ -47,7 +47,7 @@
 	--tint: color-mix(in srgb, currentColor 12%, transparent);
 	--tint_strong: color-mix(in srgb, currentColor 16%, transparent);
 
-	/* night */
+	/* Always night. */
 	--background: #0f0f10;
 	/* A hair see-through, so the wisp's light shows faintly when it's under them. */
 	--surface: rgb(26 26 28 / 0.99);
@@ -64,59 +64,16 @@
 	color-scheme: dark;
 }
 
-:root[data-theme='light'] {
-	--background: #f4f4f5;
-	--surface: rgb(251 251 251 / 0.99);
-	--surface_hover: rgb(232 232 235 / 0.99);
-	--line: #c4c4ca;
-	--text: #18181b;
-	--text_2: #52525b;
-	--text_3: #85858e;
-	--accent: rgb(18 112 112);
-	--bad: #a8432f;
-	--bad_soft: rgb(168 67 47 / 0.1);
-	--grain: 0.035;
-	--shadow: 0 24px 64px rgb(24 24 27 / 0.16), 0 2px 8px rgb(24 24 27 / 0.08);
-	color-scheme: light;
-}
-
 /* The accent family, all mixed from --accent so it eases as one. */
 :root {
 	--accent_soft: color-mix(in srgb, var(--accent) 14%, transparent);
-	--accent_line: color-mix(in srgb, var(--accent) 32%, transparent);
 	--accent_field: color-mix(in srgb, var(--accent) 10%, var(--surface));
 	--accent_done: color-mix(in srgb, var(--accent) 55%, var(--text_3));
 	--on_accent: color-mix(in srgb, var(--accent) 14%, #0c0e0b);
 }
-:root[data-theme='light'] {
-	--accent_soft: color-mix(in srgb, var(--accent) 12%, transparent);
-	--accent_line: color-mix(in srgb, var(--accent) 35%, transparent);
-	--on_accent: #f3f5ef;
-}
 
-/* Changing theme: only the tokens ease, every element's own transitions are off,
-   so the whole screen changes as one (data-calm is set for a moment by theme.js). */
-@property --background { syntax: '<color>'; inherits: true; initial-value: #0f0f10; }
-@property --surface { syntax: '<color>'; inherits: true; initial-value: rgb(26 26 28 / 0.99); }
-@property --surface_hover { syntax: '<color>'; inherits: true; initial-value: rgb(36 36 39 / 0.99); }
-@property --line { syntax: '<color>'; inherits: true; initial-value: #34343a; }
-@property --text { syntax: '<color>'; inherits: true; initial-value: #f4f4f5; }
-@property --text_2 { syntax: '<color>'; inherits: true; initial-value: #a1a1aa; }
-@property --text_3 { syntax: '<color>'; inherits: true; initial-value: #71717a; }
+/* The accent is a colour that can ease, as it follows the wisp's. */
 @property --accent { syntax: '<color>'; inherits: true; initial-value: rgb(116 206 202); }
-@property --bad { syntax: '<color>'; inherits: true; initial-value: #e0907e; }
-@property --bad_soft { syntax: '<color>'; inherits: true; initial-value: transparent; }
-
-:root[data-calm] *,
-:root[data-calm] *::before,
-:root[data-calm] *::after {
-	transition: none !important;
-}
-:root[data-calm] {
-	transition: --background, --surface, --surface_hover, --line, --text, --text_2, --text_3, --accent, --bad, --bad_soft !important;
-	transition-duration: var(--slow) !important;
-	transition-timing-function: var(--ease_in_out) !important;
-}
 
 @media (prefers-reduced-motion: reduce) {
 	:root {
