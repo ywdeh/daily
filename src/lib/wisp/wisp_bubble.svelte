@@ -206,6 +206,11 @@
 	{#each runs as run, r (r)}{#if run.bold}<strong>{run.text}</strong>{:else}{run.text}{/if}{/each}
 {/snippet}
 
+<!-- What it thought to itself, keeping something about you: quieter, off to one side of what it said. -->
+{#snippet thought(/** @type {string | undefined} */ text)}
+	{#if text}<p class="thought" in:fade={{ duration: calm ? 0 : 400, delay: calm ? 0 : 250 }}>{text}</p>{/if}
+{/snippet}
+
 {#snippet says(/** @type {string} */ content)}
 	<div class="says copy">
 		{#each lay_out(content) as block, b (b)}
@@ -242,7 +247,7 @@
 							</button>
 							{#if open}
 								<div class="past_answers" transition:slide={{ duration: calm ? 0 : 180 }}>
-									{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{/each}
+									{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{@render thought(answer.thought)}{/each}
 								</div>
 							{/if}
 						</div>
@@ -251,7 +256,7 @@
 			{/if}
 			{#if latest}
 				{#if latest.ask}<p class="said copy">{latest.ask.shown ?? latest.ask.content}</p>{/if}
-				{#each latest.answers as answer, a (a)}{@render says(answer.content)}{/each}
+				{#each latest.answers as answer, a (a)}{@render says(answer.content)}{@render thought(answer.thought)}{/each}
 			{/if}
 			{#if tutor.problem}
 				<p class="says">{t(problems[tutor.problem])}</p>
@@ -478,6 +483,15 @@
 		padding: var(--space_1) var(--space_2) var(--space_3);
 	}
 	/* Thinking: little lights in its colour, twinkling and drifting up, and what it's up to. */
+	.thought {
+		margin-top: var(--space_2);
+		padding-left: var(--space_3);
+		border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+		color: var(--text_3);
+		font-size: var(--text_small);
+		font-style: italic;
+		line-height: 1.45;
+	}
 	.thinking {
 		display: flex;
 		align-items: center;

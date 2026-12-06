@@ -4,8 +4,9 @@
 // replies stream in from /api/tutor.
 
 import { sounds } from '#lib/ui/sounds.js';
+import { shown_of, kept_from } from './memory.js';
 
-/** @typedef {{ role: 'user' | 'assistant', content: string, shown?: string }} Message  shown: what the bubble shows of it, when that's shorter */
+/** @typedef {{ role: 'user' | 'assistant', content: string, shown?: string, thought?: string }} Message  shown: what the bubble shows of it, when that's shorter; thought: what it thought, keeping something about you */
 
 const kept_key = 'daily_wisp_talk';
 /** How much of it is kept here (it's sent only the last few turns, see server/tutor.js). */
@@ -36,6 +37,8 @@ class Tutor {
 	where = { x: 0, y: 0 };
 	/** @type {() => string} what's on the page now (the layout sets it) */
 	describe = () => '';
+	/** @type {(fact: string) => boolean} keeps a fact about you, if its memory's on and it's new (the layout sets it) */
+	remember = (fact) => false;
 
 	#keep() {
 		try {
@@ -102,12 +105,18 @@ class Tutor {
 			this.messages.push({ role: 'assistant', content: '' });
 			const reply = this.messages[this.messages.length - 1];
 			const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+			// All of it as it comes; shown without the line where it keeps something.
+			let raw = '';
 			for (;;) {
 				const { done, value } = await reader.read();
 				if (done) break;
-				reply.content += value;
+				raw += value;
+				reply.content = shown_of(raw);
 			}
 			if (!reply.content.trim()) throw new Error('empty');
+			// Something about you it decided to keep: kept, and what it thought shows under its reply.
+			const kept = kept_from(raw);
+			if (kept && this.remember(kept.fact) && kept.thought) reply.thought = kept.thought;
 			this.#keep();
 			return true;
 		} catch {

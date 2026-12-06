@@ -78,6 +78,22 @@ function course_line(course, progress) {
  * you've met lately, and what's on the page.
  * @param {string} account_id @param {string} page
  */
+/**
+ * What it remembers about them, and how it decides to keep something new (see
+ * tutor/memory.js); nothing at all when they've switched its memory off.
+ * @param {{ on?: boolean, facts?: { text: string }[] } | undefined} memory
+ */
+function memory_lines(memory) {
+	if (memory && memory.on === false) return [];
+	const facts = memory?.facts ?? [];
+	return [
+		facts.length
+			? `What you remember about them from earlier talks (just know it, like a friend does: bring something up only when it truly fits, never list it, never say "I remember that"):\n${facts.map((fact) => `- ${fact.text}`).join('\n')}`
+			: '',
+		`You can keep a lasting fact about them for later: something they tell you about themselves that a friend would remember (why they learn a language, a pet, a goal or plan, what they find hard, what they love or dislike, how they like to be helped). Not passing things (their mood right now, today's question), not what you already remember, nothing very private (health, money, relationships) unless they clearly want you to keep it. Whenever they do share such a thing about themselves (their work, a pet, a taste, a struggle, a plan), keep it; when they share nothing about themselves (a question, small talk), keep nothing. To keep one, end your reply with one extra line, exactly: [remember: the fact | your thought]. The fact: short, plain, about them, no name and no he/she for them, keeping the details they gave (e.g. "learning Serbian for a trip to Belgrade in May", "has a black cat, Mrak, a she"). Your thought: a tiny shy aside to yourself, lowercase, in the language of your reply, never he/she (e.g. "oh, a trip in may... i think i should remember that", "so, cats over dogs. noted"). Never mention this line in your words, and don\'t say in your reply that you\'ll remember it: the thought says that.`
+	].filter(Boolean);
+}
+
 async function system_for(account_id, page) {
 	const [{ data }, name] = await Promise.all([load_state(account_id), account_name(account_id)]);
 	const lines = data ? course_list.map((course) => course_line(course, progress_of(data, course.id))).filter(Boolean) : [];
@@ -97,6 +113,7 @@ async function system_for(account_id, page) {
 		data?.settings?.language === 'ru'
 			? 'Their own language is Russian (the app is in Russian for them): explanations and translations go into Russian unless they write in or ask for another language.'
 			: '',
+		...memory_lines(data?.memory),
 		lines.length ? `How their courses stand (to know them, not to bring up unasked):\n${lines.join('\n')}` : 'They haven\'t started a course yet.',
 		words.length ? `Words they've met lately: ${words.join('; ')}.` : '',
 		page ? `What's on their screen right now:\n${page}` : '',
@@ -126,7 +143,8 @@ export async function tutor_reply(account_id, page, messages) {
 	if (latest?.role === 'user') latest.content += "\n\n(reply in the language this message is written in, unless I've asked you to use another)";
 	const events = await ai().run(model, {
 		messages: [{ role: 'system', content: await system_for(account_id, page) }, ...kept],
-		max_tokens: 220,
+		// About 60 words, and room for a line it keeps (see memory_lines).
+		max_tokens: 260,
 		// Thinking first spends every token on that and says nothing, for no better answer.
 		chat_template_kwargs: { enable_thinking: false },
 		stream: true

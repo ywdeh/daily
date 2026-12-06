@@ -17,6 +17,7 @@
 	import WispBubble from '#lib/wisp/wisp_bubble.svelte';
 	import { tutor } from '#lib/tutor/tutor.svelte.js';
 	import { page_context } from '#lib/tutor/page_context.js';
+	import { memory_of, remember } from '#lib/tutor/memory.js';
 	import { course_list } from '#lib/learn/courses/index.js';
 
 	let { data, children } = $props();
@@ -25,6 +26,12 @@
 	const app = set_app(new AppState(data.saved));
 	// What the wisp is told about the page whenever you talk with it.
 	tutor.describe = () => page_context(app);
+	// What it keeps about you goes with your account (and is saved like any change).
+	tutor.remember = (fact) => remember(memory_of(app.data), fact);
+	// Accounts from before it have no memory yet: made here, so it's always there to change.
+	// svelte-ignore state_referenced_locally
+	memory_of(app.data);
+	$effect.pre(() => void memory_of(app.data));
 
 	// Every change is saved shortly after (the first run only starts tracking).
 	let tracking = false;
