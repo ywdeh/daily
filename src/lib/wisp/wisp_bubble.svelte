@@ -113,8 +113,9 @@
 			const clear = 44;
 			if (placed_top === null || catching_up) {
 				left_side = x > innerWidth / 2;
-				const room_below = y - 30 + height < innerHeight - 96;
-				placed_top = room_below ? y - 30 : y - height + 40;
+				// Level with the wisp: it sits beside the middle, not up in a corner. Reckoned
+				// for a fair-sized talk, so a reply coming in doesn't push it about much.
+				placed_top = y - Math.max(height, 360) / 2;
 			}
 			let side = left_side;
 			let left = on_screen(side ? x - clear - width : x + clear);
@@ -124,8 +125,12 @@
 				left = on_screen(side ? x - clear - width : x + clear);
 			}
 			const wisp = tutor.where;
-			const lowest = innerHeight - height - 96;
-			const top = Math.min(lowest, Math.max(12, placed_top));
+			// Never down onto the dock (a good gap over it), nor off the bottom.
+			const dock = document.querySelector('nav.dock')?.getBoundingClientRect();
+			const over_dock = dock && left < dock.right && left + width > dock.left;
+			const floor = over_dock ? Math.min(innerHeight - 16, dock.top - 24) : innerHeight - 16;
+			const lowest = floor - height;
+			const top = Math.min(lowest, Math.max(16, placed_top));
 			bubble.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
 			bubble.dataset.side = side ? 'left' : 'right';
 			// Its tail points at the wisp: level with it, its whole base (14px either way) kept

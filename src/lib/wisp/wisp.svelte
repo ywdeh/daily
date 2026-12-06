@@ -172,8 +172,8 @@
 			senses.settle(dt);
 
 			// Talking with you: over to where it talks (beside what you asked about, or just right
-			// of the middle, a little low, so what it says sits in the middle), till you're done.
-			if (tutor.open) mind.talk(tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.55 }, body);
+			// of the middle, a little high, so what it says sits in the middle, well over the dock), till you're done.
+			if (tutor.open) mind.talk(tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.46 }, body);
 			else mind.stop_talking();
 			// What it says shows once it's there.
 			const arrived = mind.state === 'talk';
