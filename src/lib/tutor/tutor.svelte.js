@@ -1,10 +1,24 @@
-// Talking with the wisp: it knows the language you're learning and answers in a little
-// bubble beside itself. One conversation per course is kept while the page is open (the
-// bubble only shows the last exchange); replies stream in from /api/tutor.
+// Talking with the wisp, in a little bubble beside it: one conversation, about anything,
+// kept in this tab (sessionStorage: it stays through a reload, and nowhere else). Each
+// thing you say goes with a few lines on what's on the page (see page_context.js); the
+// replies stream in from /api/tutor.
 
 import { sounds } from '#lib/ui/sounds.js';
 
 /** @typedef {{ role: 'user' | 'assistant', content: string, shown?: string }} Message  shown: what the bubble shows of it, when that's shorter */
+
+const kept_key = 'daily_wisp_talk';
+/** How much of it is kept here (it's sent only the last few turns, see server/tutor.js). */
+const longest_kept = 60;
+
+function load_kept() {
+	try {
+		const kept = JSON.parse(sessionStorage.getItem(kept_key) ?? '[]');
+		return Array.isArray(kept) ? kept.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') : [];
+	} catch {
+		return [];
+	}
+}
 
 class Tutor {
 	/** whether it's come over to talk */
@@ -14,24 +28,35 @@ class Tutor {
 	problem = $state(null);
 	/** @type {number | null} questions left today (null: not known yet) */
 	left = $state(null);
-	/** @type {Record<string, Message[]>} course id → conversation */
-	threads = $state({});
+	/** @type {Message[]} the conversation, oldest first */
+	messages = $state(typeof sessionStorage === 'undefined' ? [] : load_kept());
 	/** @type {{ x: number, y: number } | null} where it should come to talk (null: its usual spot) */
 	spot = $state(null);
 	/** where it is right now (the wisp writes it every frame; the bubble follows) */
 	where = { x: 0, y: 0 };
+	/** @type {() => string} what's on the page now (the layout sets it) */
+	describe = () => '';
 
-	/** @param {string} course_id */
-	thread(course_id) {
-		// Read back after setting: the state keeps its own (reactive) copy of the new array,
-		// and pushing into the plain one would go unseen.
-		if (!this.threads[course_id]) this.threads[course_id] = [];
-		return this.threads[course_id];
+	#keep() {
+		try {
+			sessionStorage.setItem(kept_key, JSON.stringify(this.messages.slice(-longest_kept)));
+		} catch {
+			// Full or not allowed: it just isn't kept.
+		}
 	}
 
-	/** It comes over to talk (to `spot`, if given). */
-	start(spot = null) {
+	/** whether it's there, beside where it talks (the bubble shows once it is) */
+	arrived = $state(false);
+	/** whether to put you in the field once it's open (not when it opened to answer something) */
+	typing = $state(true);
+
+	/**
+	 * It comes over to talk (to `spot`, if given); `typing`: puts you in the field to say
+	 * something (not when it came to answer something you asked elsewhere).
+	 */
+	start(spot = null, { typing = true } = {}) {
 		this.spot = spot;
+		this.typing = typing;
 		if (!this.open) sounds.talk_open();
 		this.open = true;
 		fetch('/api/tutor')
@@ -52,31 +77,30 @@ class Tutor {
 	}
 
 	/**
-	 * Says `text` to it about `course_id`; it comes over first (to `spot`, if given) if it's
-	 * not already here. `shown`: what the bubble shows of the question instead. Whether it answered.
-	 * @param {string} course_id @param {string} text
+	 * Says `text` to it; it comes over first (to `spot`, if given) if it's not already here.
+	 * `shown`: what the bubble shows of it instead. Whether it answered.
+	 * @param {string} text
 	 * @param {{ spot?: { x: number, y: number } | null, shown?: string }} [options]
 	 */
-	async ask(course_id, text, { spot = null, shown } = {}) {
+	async ask(text, { spot = null, shown } = {}) {
 		text = text.trim();
-		if (!this.open) this.start(spot);
+		if (!this.open) this.start(spot, { typing: false });
 		else if (spot) this.spot = spot;
 		if (!text || this.busy) return false;
-		const thread = this.thread(course_id);
-		thread.push({ role: 'user', content: text, shown });
+		this.messages.push({ role: 'user', content: text, shown });
 		this.busy = true;
 		this.problem = null;
 		try {
 			const response = await fetch('/api/tutor', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ course: course_id, messages: thread.filter((m) => m.content).map(({ role, content }) => ({ role, content })) })
+				body: JSON.stringify({ page: this.describe(), messages: this.messages.filter((m) => m.content).map(({ role, content }) => ({ role, content })) })
 			});
 			if (response.status === 429) this.left = 0;
 			if (!response.ok || !response.body) throw new Error(String(response.status));
 			if (this.left !== null) this.left = Math.max(0, this.left - 1);
-			thread.push({ role: 'assistant', content: '' });
-			const reply = thread[thread.length - 1];
+			this.messages.push({ role: 'assistant', content: '' });
+			const reply = this.messages[this.messages.length - 1];
 			const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
 			for (;;) {
 				const { done, value } = await reader.read();
@@ -84,16 +108,23 @@ class Tutor {
 				reply.content += value;
 			}
 			if (!reply.content.trim()) throw new Error('empty');
+			this.#keep();
 			return true;
 		} catch {
 			// Take the question back, so it can be asked again.
-			if (thread.at(-1)?.role === 'assistant' && !thread.at(-1)?.content.trim()) thread.pop();
-			if (thread.at(-1)?.role === 'user') thread.pop();
+			if (this.messages.at(-1)?.role === 'assistant' && !this.messages.at(-1)?.content.trim()) this.messages.pop();
+			if (this.messages.at(-1)?.role === 'user') this.messages.pop();
 			this.problem = this.left === 0 ? 'talked_out' : 'resting';
 			return false;
 		} finally {
 			this.busy = false;
 		}
+	}
+
+	/** Forgets the conversation. */
+	forget() {
+		this.messages = [];
+		this.#keep();
 	}
 }
 

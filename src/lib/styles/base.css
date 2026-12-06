@@ -222,22 +222,6 @@ body::after {
 :is(.row, li):hover .on_hover, :is(.row, li):focus-within .on_hover, .on_hover:focus-visible { opacity: 1; }
 @media (hover: none) { .on_hover { opacity: 1; } }
 
-/* The wisp's colour poured into something: a layer over it that gives whatever is under it
-   (the element and all that's in it: words, icons, marks) the wisp's own hue and
-   saturation, each keeping how light it is, spreading out from where the wisp is with a
-   soft front (touch_page.js sets the values). */
-.wisp_infused::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: 3;
-	border-radius: inherit;
-	pointer-events: none;
-	background: rgb(var(--infuse_rgb));
-	mix-blend-mode: color;
-	mask-image: radial-gradient(circle at var(--infuse_x) var(--infuse_y), black calc(var(--infuse_front) - 30px), transparent var(--infuse_front));
-}
-
 /* Something you just did swells a touch and settles; something wrong shakes. */
 @keyframes pop { 40% { transform: scale(var(--pop_size, 1.08)); } }
 @keyframes shake {

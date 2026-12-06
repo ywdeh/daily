@@ -17,12 +17,15 @@
 	import LessonPlayer from '#lib/learn/player/lesson_player.svelte';
 	import WispBubble from '#lib/wisp/wisp_bubble.svelte';
 	import { tutor } from '#lib/tutor/tutor.svelte.js';
+	import { page_context } from '#lib/tutor/page_context.js';
 	import { course_list } from '#lib/learn/courses/index.js';
 
 	let { data, children } = $props();
 
 	// svelte-ignore state_referenced_locally
 	const app = set_app(new AppState(data.saved));
+	// What the wisp is told about the page whenever you talk with it.
+	tutor.describe = () => page_context(app);
 
 	// Every change is saved shortly after (the first run only starts tracking).
 	let tracking = false;

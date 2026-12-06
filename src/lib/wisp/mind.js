@@ -4,7 +4,7 @@
 //
 //   wander   drifts from place to place, now and then looking over at you (stopping to,
 //            or just turning its eyes as it goes)
-//   rest     low on glow: sinks toward the bottom and barely moves
+//   rest     tired: sinks toward the bottom and barely moves
 //   twirl    you're going round in circles with your pointer: it plays along, chasing it
 //            round the same circle
 //   vibe     stops and bobs its head side to side to a beat only it hears, eyes swaying
@@ -24,6 +24,13 @@
 //            then; point at where it's hiding and it's found (and off it darts, playing)
 //   talk     you're talking with it: it comes over and stays, facing you, while it answers
 //   welcome  you're back after a while away: it rushes over, gladder the longer you were gone
+//   sleep    worn out (late at night, or after a lot of play) and you've gone quiet: it
+//            dozes off where it is, eyes shut, sinking slowly; it wakes with a start when
+//            you come near or get going again
+//
+// What it picks comes from how it is (./needs.js): curious, it explores sooner; missing
+// you, it comes over sooner and bumps you more; happy, it sings and hides; tired, it
+// rests and sleeps. While you type, it glances over at what you're writing now and then.
 //
 // On top of whatever it's doing, it feels things for a moment: a right answer in a lesson
 // (a hop, eyes ^ ^), a wrong one (it droops and looks down).
@@ -38,18 +45,21 @@
  * @typedef {{ pointer: Pointer, width: number, height: number, glow: number, ease: number,
  *   lead: Spot | null, idle_for: number, still_for: number, busy: number, swirl: number,
  *   quiet: { left: number, top: number, right: number, bottom: number } | null,
+ *   hour: number, typing: { x: number, y: number } | null,
  *   find_spots: (count: number) => Spot[], find_cover: (near: { x: number, y: number } | null) => Spot | null,
  *   locate: (spot: Spot) => Place | null }} Senses
  * @typedef {{ target: { x: number, y: number }, top_speed: number, sway: number, mood: string,
  *   looking: boolean, look_at: { x: number, y: number } | null, company: number, caught: boolean,
  *   emote: string | null, knock: { x: number, y: number, dx: number, dy: number } | null,
  *   direct: boolean, squint: number, presence: number, jump_to: { x: number, y: number } | null,
- *   tilt: number, content: number, cover: Spot | null,
+ *   tilt: number, content: number, asleep: number, cover: Spot | null,
  *   infuse: { element: Element, amount: number, taking: boolean } | null,
  *   bump: { element: Element, x: number, y: number, dx: number, dy: number } | null,
  *   nudge: { x: number, y: number } | null, blink: boolean }} Intent
  *   nudge: a push to its speed, once (a hop); blink: blink now
  */
+
+import { WispNeeds } from './needs.js';
 
 /** How long each passing feeling lasts, seconds. */
 const feelings = { right: 0.9, wrong: 1.5 };
@@ -108,6 +118,14 @@ function keep_out(point, box, { width, height }) {
 
 export class WispMind {
 	state = 'wander';
+	needs = new WispNeeds();
+	/** a glance over at what you're typing: when the next comes, how long it lasts */
+	#typing_wait = random_between(2, 4);
+	#typing_look = 0;
+	/** how long it's been asleep, and where it nodded off */
+	#slept_for = 0;
+	/** @type {{ x: number, y: number }} */
+	#sleep_at = { x: 0, y: 0 };
 	#timer = 0;
 	#wander_target = { x: 200, y: 200 };
 	#orbit = Math.random() * Math.PI * 2;
@@ -187,7 +205,8 @@ export class WispMind {
 	#bumps_left = 0;
 
 	/** Something got done at (x, y): it goes there. */
-	rejoice(x, y) {
+	rejoice(x, y, strength = 0.3) {
+		this.needs.cheered(strength);
 		if (this.state === 'talk') return;
 		this.#joy_at = { x, y };
 		this.#enter('joy', 1.8, '♪');
@@ -195,6 +214,7 @@ export class WispMind {
 
 	/** A right answer in the lesson: a happy hop. */
 	cheer() {
+		this.needs.cheered(0.08);
 		this.#feel('right');
 	}
 
@@ -204,15 +224,22 @@ export class WispMind {
 	}
 
 	/** It comes over to `spot` to talk with you, and stays there till `stop_talking`. */
-	talk(spot) {
+	talk(spot, self = null) {
 		this.#talk_at = spot;
-		if (this.state === 'talk') return;
+		if (this.state === 'talk' || (this.state === 'teleport' && this.#after_teleport === 'talk')) return;
 		this.#talk_t = 0;
+		// Far off: it doesn't fly over, it pops over, quickly.
+		if (self && Math.hypot(spot.x - self.x, spot.y - self.y) > 140) {
+			this.#hops_left = 0;
+			this.#start_teleport(spot, 'talk', 0.25);
+			return;
+		}
 		this.#enter('talk', 0, '?');
 	}
 
 	/** Done talking: off it goes again. */
 	stop_talking() {
+		if (this.state === 'teleport' && this.#after_teleport === 'talk') this.#after_teleport = 'wander';
 		if (this.state !== 'talk') return;
 		this.thinking = false;
 		this.#enter('wander');
@@ -220,6 +247,7 @@ export class WispMind {
 
 	/** You're back after `away` seconds somewhere else. */
 	welcome(away) {
+		this.needs.missed(away);
 		if (this.state === 'teleport' || this.state === 'talk' || away < 120) return;
 		// Gladder the longer it's been, up to about an hour.
 		this.#welcome_strength = Math.min(1, away / 3600);
@@ -264,21 +292,25 @@ export class WispMind {
 
 	/** @param {number} dt @param {{ x: number, y: number }} self @param {Senses} senses @returns {Intent} */
 	think(dt, self, senses) {
-		const { pointer, glow, ease } = senses;
+		const { pointer, ease } = senses;
+		const { energy, longing } = this.needs;
+		const tired = energy < 0.3;
 		const to_pointer = Math.hypot(pointer.x - self.x, pointer.y - self.y);
 		// How quickly you're coming at it (px/s, toward it is positive).
 		const approach = pointer.present && to_pointer > 0 ? (pointer.vx * (self.x - pointer.x) + pointer.vy * (self.y - pointer.y)) / to_pointer : 0;
-		const cling_reach = 110 + 90 * ease;
-		const lively = 0.4 + glow * 0.6;
+		// Missing you, it comes to you from farther and sooner.
+		const cling_reach = 110 + 90 * ease + 60 * longing;
+		const warm_to_you = 0.9 - ease * 0.6 - longing * 0.25;
+		const lively = 0.4 + energy * 0.6;
 		this.#timer -= dt;
 		this.#catch_cooldown -= dt;
 		this.#playful_for -= dt;
-		this.#lead_wait -= dt;
-		this.#explore_wait -= dt;
-		this.#knock_wait -= dt;
-		this.#teleport_wait -= dt;
-		this.#vibe_wait -= dt;
-		this.#hide_wait -= dt;
+		this.#lead_wait -= dt * this.needs.keen('lead');
+		this.#explore_wait -= dt * this.needs.keen('explore');
+		this.#knock_wait -= dt * this.needs.keen('knock');
+		this.#teleport_wait -= dt * this.needs.keen('teleport');
+		this.#vibe_wait -= dt * this.needs.keen('vibe');
+		this.#hide_wait -= dt * this.needs.keen('hide');
 
 		// Close and slow: the start of clinging.
 		if (pointer.present && to_pointer < cling_reach && pointer.speed < 420) this.#close_for += dt;
@@ -312,7 +344,7 @@ export class WispMind {
 			target: this.#wander_target,
 			top_speed: 60 * lively,
 			sway: 14,
-			mood: glow < 0.2 ? 'faint' : 'calm',
+			mood: tired ? 'faint' : 'calm',
 			looking: false,
 			look_at: null,
 			company: 0,
@@ -325,6 +357,7 @@ export class WispMind {
 			jump_to: null,
 			tilt: 0,
 			content: 0,
+			asleep: 0,
 			cover: null,
 			infuse: null,
 			bump: null,
@@ -334,17 +367,40 @@ export class WispMind {
 
 		// Its pointer sat still a while, near enough: a bump, now and then, once it knows you.
 		// Never during a lesson.
-		const may_knock = !senses.quiet && pointer.present && senses.still_for > 2.5 && to_pointer > 90 && to_pointer < 520 && glow > 0.25 && ease > 0.05 && this.#knock_wait <= 0;
+		const may_knock = !senses.quiet && pointer.present && senses.still_for > 2.5 && to_pointer > 90 && to_pointer < 520 && !tired && ease > 0.05 && this.#knock_wait <= 0;
 
 		switch (this.state) {
 			case 'wander':
 			case 'rest': {
-				const low = glow < 0.2;
+				// Tired: it rests (a little rested, back it comes).
+				const low = this.state === 'rest' ? energy < 0.38 : tired;
 				if (this.state === 'wander' && low) this.#enter('rest', 0, '…');
 				if (this.state === 'rest' && !low) this.#enter('wander');
 				// You're busy: it tries not to be a bother. It drifts slowly, keeps clear of
 				// your pointer, doesn't stare, and saves its tricks for later.
 				const busy = senses.busy > 0.35;
+				// Resting, with you gone quiet a while: it nods off.
+				if (this.state === 'rest' && !busy && !senses.quiet && senses.idle_for > 25 && !(pointer.present && to_pointer < 200)) {
+					this.#slept_for = 0;
+					this.#sleep_at = { x: self.x, y: Math.max(self.y, senses.height * 0.6) };
+					this.#enter('sleep', 0, 'z');
+					break;
+				}
+				// While you type, a glance over at what you're writing now and then.
+				if (busy && senses.typing) {
+					this.#typing_wait -= dt;
+					if (this.#typing_wait <= 0) {
+						this.#typing_wait = random_between(4, 7);
+						this.#typing_look = 0.8;
+					}
+				}
+				if (this.#typing_look > 0) {
+					this.#typing_look -= dt;
+					if (senses.typing) {
+						intent.looking = true;
+						intent.look_at = senses.typing;
+					}
+				}
 				const in_your_way = busy && pointer.present && Math.hypot(this.#wander_target.x - pointer.x, this.#wander_target.y - pointer.y) < 240;
 				if (this.#timer <= 0 || in_your_way || Math.hypot(this.#wander_target.x - self.x, this.#wander_target.y - self.y) < 30) this.#pick_wander(senses, low);
 				intent.top_speed = low ? 22 : (busy ? 35 : 55) * lively;
@@ -375,9 +431,9 @@ export class WispMind {
 				}
 
 				// It warms to you sooner once it knows you.
-				if (this.#close_for > 0.9 - ease * 0.6) this.#enter('cling');
+				if (this.#close_for > warm_to_you) this.#enter('cling');
 				else if (busy || this.#look_for > 0) break;
-				else if (senses.lead && glow > 0.15 && (senses.idle_for > 12 || this.#lead_wait <= 0)) {
+				else if (senses.lead && !low && (senses.idle_for > 12 || this.#lead_wait <= 0)) {
 					this.#spot = senses.lead;
 					this.#enter('lead', 10, '?');
 				} else if (may_knock) this.#start_knock(self, pointer);
@@ -401,8 +457,36 @@ export class WispMind {
 					if (this.#candidates.length) {
 						this.#glance = -1;
 						this.#glance_in = 0.35;
+						this.needs.explored();
 						this.#enter('survey', random_between(1, 1.6));
 					}
+				}
+				break;
+			}
+
+			case 'sleep': {
+				// Eyes shut, sinking a little, breathing slowly; a 'z' now and then.
+				this.#slept_for += dt;
+				this.needs.slept(dt);
+				const breath = Math.sin(this.#slept_for * 1.3);
+				intent.target = { x: this.#sleep_at.x + Math.sin(this.#slept_for * 0.4) * 6, y: this.#sleep_at.y + breath * 4 + Math.min(20, this.#slept_for * 0.5) };
+				intent.top_speed = 14;
+				intent.sway = 2;
+				intent.mood = 'faint';
+				intent.looking = true;
+				intent.look_at = { x: self.x, y: self.y + 40 };
+				intent.asleep = 1;
+				intent.presence = 0.9 + breath * 0.04;
+				if (Math.random() < dt * 0.18) this.#emote = 'z';
+				// You come near, get going again, or it's slept enough: it wakes with a start.
+				const stirred = (pointer.present && to_pointer < 150) || senses.busy > 0.35 || senses.idle_for < 0.5 || !!senses.quiet;
+				if (stirred || this.needs.energy > 0.7) {
+					intent.blink = true;
+					// Just up: a moment to come round before any tricks.
+					this.#teleport_wait = Math.max(this.#teleport_wait, 20);
+					this.#vibe_wait = Math.max(this.#vibe_wait, 15);
+					this.#back_to_wander(senses);
+					this.#emote = stirred ? '!' : null;
 				}
 				break;
 			}
@@ -511,7 +595,7 @@ export class WispMind {
 				intent.content = 1;
 				intent.tilt = swing * 0.42;
 				if (Math.random() < dt * 0.3) this.#emote = '♪';
-				if (this.#close_for > 0.9 - ease * 0.6) this.#enter('cling', 0, '♪');
+				if (this.#close_for > warm_to_you) this.#enter('cling', 0, '♪');
 				else if (this.#timer <= 0) this.#back_to_wander(senses);
 				break;
 			}
@@ -532,7 +616,7 @@ export class WispMind {
 				const seen = glanced ? senses.locate(glanced) : null;
 				// Before the first glance, just off to one side and the other.
 				intent.look_at = seen ? { x: seen.x, y: seen.y } : { x: self.x + Math.sin(this.#timer * 5) * 80, y: self.y - 20 };
-				if (this.#close_for > 0.9 - ease * 0.6) this.#enter('cling');
+				if (this.#close_for > warm_to_you) this.#enter('cling');
 				else if (this.#timer <= 0) {
 					// …and settles on the one it's looking at.
 					const spot = glanced ?? this.#candidates[0];
@@ -584,7 +668,8 @@ export class WispMind {
 					this.#hops_left--;
 					this.#start_teleport(far_from(self, senses), this.#after_teleport, 0.3);
 				} else if (t >= back) {
-					if (this.#after_teleport === 'explore' && this.#spot) this.#start_explore(random_between(1.6, 2.6), Math.random() < 0.5 ? '!' : '?');
+					if (this.#after_teleport === 'talk') this.#enter('talk', 0, '?');
+					else if (this.#after_teleport === 'explore' && this.#spot) this.#start_explore(random_between(1.6, 2.6), Math.random() < 0.5 ? '!' : '?');
 					else this.#back_to_wander(senses);
 				}
 				break;
@@ -890,7 +975,10 @@ export class WispMind {
 		if (senses.quiet && !['cling', 'twirl', 'joy', 'teleport', 'welcome', 'talk'].includes(this.state)) {
 			intent.target = keep_out(intent.target, senses.quiet, senses);
 		}
-		if (intent.jump_to && senses.quiet) intent.jump_to = keep_out(intent.jump_to, senses.quiet, senses);
+		if (intent.jump_to && senses.quiet && this.#after_teleport !== 'talk') intent.jump_to = keep_out(intent.jump_to, senses.quiet, senses);
+
+		const active = ['twirl', 'knock', 'flee', 'joy', 'welcome', 'teleport'].includes(this.state) || this.#bumping_now;
+		this.needs.step(dt, { hour: senses.hour, glow: senses.glow, company: intent.company, active });
 
 		intent.emote = this.#emote;
 		this.#emote = null;

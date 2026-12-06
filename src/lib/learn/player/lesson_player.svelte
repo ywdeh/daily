@@ -15,7 +15,7 @@
 	import { get_app } from '#lib/state/app_state.svelte.js';
 	import { clock } from '#lib/state/clock.svelte.js';
 	import { meet_item, grade_item } from '../progress.js';
-	import { complete_session, close_session, open_path_step } from '../session.svelte.js';
+	import { session, complete_session, close_session, open_path_step } from '../session.svelte.js';
 	import { speak } from '../speak.js';
 	import { sounds } from '#lib/ui/sounds.js';
 	import { tell_wisp } from '#lib/wisp/wisp_events.js';
@@ -34,7 +34,7 @@
 	let position = $state(0);
 	let right = $state(0);
 	let asked = $state(0);
-	/** @type {{ result: string, answer: string } | null} */
+	/** @type {{ result: string, answer: string, given?: string } | null} */
 	let feedback = $state(null);
 	let finished = $state(false);
 	let passed = $state(false);
@@ -43,6 +43,11 @@
 	const progress = $derived(finished ? 1 : position / queue.length);
 	const sound_on = $derived(app.data.settings.sound);
 	const next_step = $derived(current.path_index >= 0 && passed && current.path_index + 1 < course.path.length ? current.path_index + 1 : -1);
+
+	// What's on screen, for the wisp to know when you talk with it.
+	$effect(() => {
+		session.showing = { step, feedback, position, total: queue.length, finished };
+	});
 
 	// Meeting an item puts it in review; it's said aloud as you meet it.
 	$effect(() => {
@@ -130,7 +135,7 @@
 				{:else if step.kind === 'match'}
 					<StepMatch {step} {course} on_done={go_on} />
 				{/if}
-				{#if feedback}<AnswerBar {feedback} {course} item={step.item} on_continue={go_on} />{/if}
+				{#if feedback}<AnswerBar {feedback} {course} {step} item={step.item} on_continue={go_on} />{/if}
 			</div>
 		{/key}
 	{/if}

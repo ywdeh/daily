@@ -4,21 +4,45 @@
 	import { tutor } from '#lib/tutor/tutor.svelte.js';
 	import { t, words } from '#lib/ui/words.svelte.js';
 
-	let { feedback, course, item, on_continue } = $props();
+	let { feedback, course, step, item, on_continue } = $props();
 
 	const verdicts = { right: 'right', close: 'almost, mind the letters', wrong: 'not quite' };
 	const ask_in = { en: '', ru: ' Answer in Russian.' };
 	const focus = (node) => node.focus({ preventScroll: true });
 
+	/** What the step asked, in a few words. */
+	function task() {
+		switch (step.kind) {
+			case 'pick':
+				return item.reading ? `choose how "${item.text}" is read` : `choose what "${item.text}" means`;
+			case 'pick_text':
+				return `choose the ${course.name} for "${item.meaning}"`;
+			case 'type':
+				return `write "${item.meaning}" in ${course.name}`;
+			case 'gap':
+				return `fill the gap in "${step.before}___${step.after}"`;
+			case 'tiles':
+				return `build "${item.meaning}" in ${course.name} from word tiles`;
+			default:
+				return `work with "${item.text}" (${item.meaning})`;
+		}
+	}
+
 	/** @param {MouseEvent} event */
 	function ask(event) {
 		const panel = /** @type {HTMLElement} */ (event.currentTarget).closest('.feedback')?.getBoundingClientRect();
-		const what = item.reading ? `how to read "${item.text}"` : `"${item.text}" (${item.meaning})`;
-		const missed = feedback.result === 'right' ? '' : ' I got it wrong.';
 		// Just past the panel's corner, so what it says opens under the panel.
 		const spot = panel ? { x: Math.min(innerWidth - 60, panel.right + 40), y: panel.bottom + 30 } : null;
-		// Asked in English (it's said for you), answered in the app's language.
-		tutor.ask(course.id, `Explain ${what} briefly: what it means, how it's used, and one more example.${missed}${ask_in[words.language]}`, { spot, shown: t('what about {text}?', { text: item.text }) });
+		const given = feedback.given ?? '';
+		const what = item.reading ? `how to read "${item.text}"` : `"${item.text}" (${item.meaning})`;
+		// Asked in English (it's said for you), answered in the app's language. Right, it
+		// explains the thing; not, it explains what was off in what you gave.
+		const question =
+			feedback.result === 'right'
+				? `In my ${course.name} lesson I had to ${task()}, and got it right. Explain ${what} briefly: what it means, how it's used, and one more example.`
+				: `In my ${course.name} lesson I had to ${task()}. I answered "${given}", but the right answer is "${feedback.answer}"${feedback.result === 'close' ? ' (it counted as almost right)' : ''}. Tell me briefly what was wrong in mine and why, and how to remember the right one.`;
+		const shown = feedback.result === 'right' || !given ? t('what about {text}?', { text: item.text }) : t('why not "{given}"?', { given });
+		tutor.ask(question + ask_in[words.language], { spot, shown });
 	}
 </script>
 
@@ -28,7 +52,7 @@
 		{#if feedback.result !== 'right'}<p class="answer copy" lang={course.voice}>{feedback.answer}</p>{/if}
 	</div>
 	<div class="actions">
-		<button class="button ask" onclick={ask} disabled={tutor.busy}>{t('ask about it')}</button>
+		<button class="button ask" data-wisp-opener onclick={ask} disabled={tutor.busy}>{t('ask about it')}</button>
 		<button class="button primary" use:focus onclick={on_continue}>{t('continue')} <span class="kbd">enter</span></button>
 	</div>
 </div>

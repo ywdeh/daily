@@ -8,7 +8,14 @@ import { t } from '#lib/ui/words.svelte.js';
  * @typedef {{ key: number, course: import('./build_course.js').Course, mode: 'lesson' | 'checkpoint' | 'practice',
  *   title: string, steps: import('./session_steps.js').Step[], path_index: number }} Session
  */
-export const session = $state({ /** @type {Session | null} */ current: null });
+export const session = $state({
+	/** @type {Session | null} */ current: null,
+	/**
+	 * What's on screen in it right now, for the wisp to know (set by the lesson player).
+	 * @type {{ step: import('./session_steps.js').Step, feedback: { result: string, answer: string, given?: string } | null, position: number, total: number, finished: boolean } | null}
+	 */
+	showing: null
+});
 let opened = 0;
 
 /** Open a step of the course's path. */
@@ -35,7 +42,10 @@ export function open_range(data, course, unit_ids, title, today) {
 	session.current = { key: ++opened, course, mode: 'practice', title, steps: range_steps(data, course, unit_ids, today), path_index: -1 };
 }
 
-export const close_session = () => (session.current = null);
+export const close_session = () => {
+	session.current = null;
+	session.showing = null;
+};
 
 /** Saves what the session did. Returns whether it counts as passed. */
 export function complete_session(app, today, right, asked) {

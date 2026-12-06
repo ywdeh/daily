@@ -1,22 +1,14 @@
-// What you do that brightens the wisp: it gets the glow, and goes to where it happened.
-// Each thing feeds it once a day, so ticking a task off and on again gives nothing more.
-import { brighten, gifts } from './glow.js';
+// Something you did (a task, a lesson): the wisp is glad, and goes to where it happened.
 import { tell_wisp, center_of } from './wisp_events.js';
-import { clock } from '#lib/state/clock.svelte.js';
 
 /**
- * @param {import('#lib/state/app_state.svelte.js').AppState} app
- * @param {keyof typeof gifts} kind
- * @param {string} key  what was done, e.g. a task's id
+ * @param {unknown} _app
+ * @param {'task' | 'lesson' | 'checkpoint' | 'practice'} kind
+ * @param {string} _key  what was done, e.g. a task's id
  * @param {Element | null} [at]  where on screen it happened
  */
-export function feed_wisp(app, kind, key, at = null) {
-	const wisp = app.data.wisp;
-	if (wisp.fed.day !== clock.today) wisp.fed = { day: clock.today, keys: [] };
-	const first_time = !wisp.fed.keys.includes(key);
-	if (first_time) {
-		wisp.fed.keys.push(key);
-		brighten(wisp, gifts[kind]);
-	}
-	tell_wisp('joy', at ? center_of(at) : { x: innerWidth / 2, y: innerHeight / 3 });
+export function feed_wisp(_app, kind, _key, at = null) {
+	// A finished lesson or checkpoint lifts it more than one ticked-off task.
+	const strength = kind === 'task' ? 0.25 : kind === 'practice' ? 0.3 : 0.45;
+	tell_wisp('joy', { ...(at ? center_of(at) : { x: innerWidth / 2, y: innerHeight / 3 }), strength });
 }

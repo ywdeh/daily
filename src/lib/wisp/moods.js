@@ -1,5 +1,5 @@
 // The wisp's moods, each a colour (on a dark page and on a light one) and how lively it is.
-//   faint     little glow left: it sinks low and drifts slowly
+//   faint     tired or asleep: a sleepy blue, sinking low and drifting slowly
 //   calm      wandering, content
 //   curious   you're close: it comes to look
 //   playful   chased, caught, played with
@@ -8,7 +8,7 @@
 //   longing   something is still undone: it waits by it
 
 export const moods = {
-	faint: { dark: [150, 160, 190], light: [120, 130, 165], pace: 0.35, flicker: 0.5 },
+	faint: { dark: [135, 180, 240], light: [60, 105, 190], pace: 0.35, flicker: 0.2 },
 	calm: { dark: [120, 220, 215], light: [20, 150, 150], pace: 0.7, flicker: 0.25 },
 	curious: { dark: [255, 236, 190], light: [205, 150, 40], pace: 0.9, flicker: 0.15 },
 	playful: { dark: [255, 140, 210], light: [215, 60, 150], pace: 1.3, flicker: 0.35 },

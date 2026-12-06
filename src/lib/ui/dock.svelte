@@ -35,7 +35,7 @@
 			onclick={() => go(place.href)}>{t(place.label)}</button
 		>
 	{/each}
-	<button class="place gear talk" aria-pressed={tutor.open} aria-label={t('talk with the wisp')} data-tip={t('talk')} data-key="shift 3" onclick={() => tutor.toggle()}><Icon name="talk" size={22} /></button>
+	<button class="place gear talk" data-wisp-opener aria-pressed={tutor.open} aria-label={t('talk with the wisp')} data-tip={t('talk')} data-key="shift 3" onclick={() => tutor.toggle()}><Icon name="talk" size={22} /></button>
 	<button
 		class="place gear"
 		aria-current={current(settings_place.href)}

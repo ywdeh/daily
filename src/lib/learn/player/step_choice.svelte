@@ -12,7 +12,7 @@
 	function choose(option) {
 		if (feedback) return;
 		chosen = option;
-		on_answer({ result: option === target ? 'right' : 'wrong', answer: target });
+		on_answer({ result: option === target ? 'right' : 'wrong', answer: target, given: option });
 	}
 
 	function on_key(event) {

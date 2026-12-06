@@ -199,6 +199,7 @@ function tapered(ctx, path, half, rgb, alpha) {
 
 /** Two small dark ovals on the core, looking where it looks; squeezed, they're > <. */
 function draw_eyes(ctx, x, y, core, eyes) {
+	if (eyes.asleep > 0.5) return draw_asleep(ctx, x, y, core, eyes);
 	if (eyes.squint > 0.5) return draw_squeezed(ctx, x, y, core, eyes);
 	if (eyes.content > 0.5) return draw_content(ctx, x, y, core, eyes);
 	const gap = core * 0.42;
@@ -234,6 +235,24 @@ function draw_content(ctx, x, y, core, eyes) {
 	for (const side of [-1, 1]) {
 		ctx.beginPath();
 		ctx.arc(side * gap, size * 0.6, size, Math.PI * 1.15, Math.PI * 1.85);
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+/** Asleep: eyes shut softly, two gentle curves down, ‿ ‿, the head tipped a little. */
+function draw_asleep(ctx, x, y, core, eyes) {
+	const gap = core * 0.42;
+	const size = core * 0.2;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(eyes.tilt);
+	ctx.strokeStyle = `rgba(20, 22, 30, ${0.8 * eyes.asleep})`;
+	ctx.lineWidth = Math.max(2, core * 0.17);
+	ctx.lineCap = 'round';
+	for (const side of [-1, 1]) {
+		ctx.beginPath();
+		ctx.arc(side * gap, -size * 0.3, size, Math.PI * 0.2, Math.PI * 0.8);
 		ctx.stroke();
 	}
 	ctx.restore();

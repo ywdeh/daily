@@ -31,16 +31,20 @@ function distance(a, b) {
 /** What an answer should match: the text and its alternatives, or for reading, how it's read. */
 export const answers_for = (item) => (item.reading ? [item.meaning] : [item.text, ...item.alt]);
 
-/** @param {string} input @param {import('./build_course.js').Item} item */
+/**
+ * How `input` did against `item`: the verdict, the answer it should be, and what was given.
+ * @param {string} input @param {import('./build_course.js').Item} item
+ */
 export function check_answer(input, item) {
 	const fold = (text) => course_by_id[item.course].fold(clean(text));
 	const given = clean(input);
 	const all = answers_for(item);
+	const said = String(input ?? '').trim();
 	const exact = all.find((answer) => clean(answer) === given);
-	if (exact) return { result: 'right', answer: exact };
+	if (exact) return { result: 'right', answer: exact, given: said };
 	const unmarked = all.find((answer) => fold(answer) === fold(input));
-	if (unmarked) return { result: 'close', answer: unmarked };
+	if (unmarked) return { result: 'close', answer: unmarked, given: said };
 	const typo = given && all.find((answer) => clean(answer).length >= 6 && distance(fold(answer), fold(input)) <= 1);
-	if (typo) return { result: 'close', answer: typo };
-	return { result: 'wrong', answer: all[0] };
+	if (typo) return { result: 'close', answer: typo, given: said };
+	return { result: 'wrong', answer: all[0], given: said };
 }

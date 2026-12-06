@@ -1,7 +1,7 @@
 // The others: whether they're here, how their wisp glows, and where they are on each
 // course they've started. Nothing else of theirs leaves the server.
 import { db, run } from './db.js';
-import { glow_now, min_glow } from '#lib/wisp/glow.js';
+import { glow } from '#lib/wisp/glow.js';
 import { course_list } from '#lib/learn/courses/index.js';
 import { progress_of, current_index } from '#lib/learn/progress.js';
 
@@ -32,6 +32,6 @@ export async function check_in(account_id) {
 				at[course.id] = current_index(course, progress_of(data, course.id));
 			}
 		}
-		return { name, online: !!last_seen && now - last_seen < online_for, glow: data ? glow_now(data.wisp, now) : min_glow, at };
+		return { name, online: !!last_seen && now - last_seen < online_for, glow, at };
 	});
 }

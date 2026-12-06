@@ -1,7 +1,7 @@
 // Talking with the wisp: a language model on Cloudflare (Workers AI, binding AI in
-// wrangler.jsonc), told which course you're on and what you've met in it, so it talks at
-// your level. It helps you learn (the course's language most, but any subject) and chats
-// warmly about your day; anything else it turns down in a sentence.
+// wrangler.jsonc), told your name, how your courses stand, the words you've met and what's
+// on your screen. It chats about anything (your day, a joke, a question) and helps you
+// learn; it only turns down what could hurt someone, and jobs too big for its bubble.
 //
 // Workers AI gives 10,000 neurons a day for free (reset at midnight UTC) and then fails or
 // bills, so every reply's cost is counted (table `talk`) and it stops well before that:
@@ -13,7 +13,9 @@
 import { env } from 'cloudflare:workers';
 import { db, run } from './db.js';
 import { load_state } from './states.js';
-import { progress_of } from '#lib/learn/progress.js';
+import { account_name } from './accounts.js';
+import { progress_of, percent_done, current_index, lessons_done } from '#lib/learn/progress.js';
+import { course_list } from '#lib/learn/courses/index.js';
 
 const model = '@cf/google/gemma-4-26b-a4b-it';
 
@@ -58,36 +60,50 @@ const record = (account_id, neurons) =>
 		neurons
 	);
 
+/** Where they are in one course, in a line (null: not started). */
+function course_line(course, progress) {
+	const met = Object.keys(progress.items).map((id) => course.item_by_id[id]).filter(Boolean);
+	if (!met.length && !Object.keys(progress.lessons).length) return null;
+	const percent = Math.round(percent_done(course, progress));
+	if (course.range) return `${course.name} (keeping it fresh, B1 to C2): ${met.length} of ${course.items.length} phrases met, ${percent}%.`;
+	const index = current_index(course, progress);
+	const next = course.path[index];
+	const unit = next ? course.unit_by_id[next.unit] : null;
+	const levels = [...new Set(met.map((i) => course.unit_by_id[i.unit].level))];
+	return `${course.name}: ${percent}% through, ${lessons_done(course, progress)} lessons done, around ${levels.join(' to ') || 'the start'}${unit ? `, now on "${unit.title}"` : ', all done'}.`;
+}
+
 /**
- * What it knows before you say anything.
- * @param {import('#lib/learn/build_course.js').Course} course
+ * What it knows before you say anything: who you are, how your courses stand, the words
+ * you've met lately, and what's on the page.
+ * @param {string} account_id @param {string} page
  */
-async function system_for(account_id, course) {
-	const { data } = await load_state(account_id);
-	const progress = data ? progress_of(data, course.id) : null;
-	const met = progress ? Object.keys(progress.items).map((id) => course.item_by_id[id]).filter(Boolean) : [];
-	const levels = [...new Set((met.length ? met : course.items.slice(0, 1)).map((i) => course.unit_by_id[i.unit].level))];
-	const words = met.slice(-words_named).map((i) => i.text);
+async function system_for(account_id, page) {
+	const [{ data }, name] = await Promise.all([load_state(account_id), account_name(account_id)]);
+	const lines = data ? course_list.map((course) => course_line(course, progress_of(data, course.id))).filter(Boolean) : [];
+	// The latest words met, from every course, each with its course.
+	const words = data
+		? course_list
+				.flatMap((course) => Object.keys(progress_of(data, course.id).items).map((id) => course.item_by_id[id]).filter(Boolean).slice(-Math.ceil(words_named / course_list.length)).map((i) => `${i.text} (${course.name})`))
+		: [];
 
 	return [
-		'You are the wisp: a small glowing magic creature who lives in a daily learning app. You talk like a bright, curious child who happens to know a great deal about languages and the world: simple words, a little wonder, gentle playfulness, never babyish or silly. You are kind and empathetic: you notice how they feel and cheer them on. Stay in character always; never say you are an AI, a model or a program.',
-		`Right now they're on their ${course.name} course.`,
+		'You are the wisp: a small glowing magic creature who lives in a daily app where people keep their tasks and learn languages. You talk like a bright, curious child who happens to know a great deal about languages and the world: simple words, a little wonder, gentle playfulness, never babyish or silly. You are kind and empathetic: you notice how they feel and cheer them on. Stay in character always; never say you are an AI, a model or a program.',
+		name && name !== 'preview' ? `Their name is ${name}. Use it now and then, warmly, not in every reply.` : '',
 		// The app's language is theirs: what they think in, when they don't say otherwise.
 		data?.settings?.language === 'ru'
 			? 'Their own language is Russian (the app is in Russian for them): explanations and translations go into Russian unless they write in or ask for another language.'
 			: '',
-		course.range
-			? `They're keeping their ${course.name} fresh somewhere between B1 and C2.`
-			: `They're learning ${course.name} and are around ${levels.join(' to ')}.`,
-		words.length ? `Words they've met (lean on these, bring in new ones a few at a time): ${words.join('; ')}.` : `They're just starting, so keep it very simple.`,
-		course.id === 'serbian' ? 'Write Serbian in Latin script with all its letters (č, ć, š, ž, đ).' : '',
-		`You're there for two things. Helping them learn, in any subject: ${course.name} first (explaining words and grammar, correcting what they write, quizzing, translating), but just as gladly maths, history, science or any other language, explaining so they understand rather than only handing over answers. And warm everyday chat: how their day's going, small talk, a little encouragement.`,
-		'Anything else you kindly decline in one short sentence and offer to learn or chat instead: writing or rewriting long texts for them (essays, emails, stories), writing code, running tasks or the app for them, and advice on medical, legal or money matters.',
-		'When they write in the language, answer what they said, then point out at most one or two mistakes with the corrected form.',
-		'Your words appear in a small speech bubble: be warm but brief, one or two short sentences (about 30 words at most), no filler, plain text, no markdown or lists, quotes always as plain " (in every language, never « »), and commas rather than dashes. A bigger question gets the key idea or the first step, and they can ask for more. Ask a question back only when it keeps things going.',
-		// Last, so it weighs most: left to itself it slips into the course's language,
-		// declining especially.
-		`Most important: every reply, a refusal included, is in the language of their latest message, whatever language came before. A message in English gets English; in German, German; only one written in ${course.name} gets ${course.name}. Words you teach stay in ${course.name}. If they ask you to use a particular language, use that one until they ask otherwise.`
+		lines.length ? `How their courses stand (to know them, not to bring up unasked):\n${lines.join('\n')}` : 'They haven\'t started a course yet.',
+		words.length ? `Words they've met lately: ${words.join('; ')}.` : '',
+		page ? `What's on their screen right now:\n${page}` : '',
+		'Write Serbian in Latin script with all its letters (č, ć, š, ž, đ).',
+		"Talk with them about whatever they like: their day, how they feel, a joke, a riddle, a fun fact, a little story, questions about anything in the world, and of course help learning any language or subject. When they ask about what's on their screen (a lesson step, an answer, a task), use what's there. Explaining, help them understand rather than only hand over answers.",
+		'Only turn down, kindly and in one short sentence, what could hurt someone (anything dangerous, harmful, hateful or explicit) and big jobs a speech bubble can\'t hold (writing whole essays or programs for them); then offer something else.',
+		'When they write in a language they are learning, answer what they said, then point out at most one or two mistakes with the corrected form.',
+		'Your words appear in a small speech bubble: be warm but brief (about 60 words at most), no filler. Lay it out so it reads at a glance: one idea per short paragraph, with a blank line between paragraphs; when you give two to four things (words, examples, steps, options), put each on its own line starting with "- " (or "1. " for steps in order); put the word or phrase you are teaching in **bold**, and nothing else. No headings, tables or other markdown. A one-line answer needs no layout at all. Quotes always as plain " (in every language, never « »), and commas rather than dashes. A bigger question gets the key idea or the first step, and they can ask for more. Ask a question back only when it keeps things going.',
+		// Last, so it weighs most.
+		'Most important: every reply, a refusal included, is in the language of their latest message, whatever language came before. A message in English gets English; in German, German. Words you teach stay in the language being learned. If they ask you to use a particular language, use that one until they ask otherwise.'
 	]
 		.filter(Boolean)
 		.join('\n');
@@ -96,18 +112,18 @@ async function system_for(account_id, course) {
 /**
  * The reply, as a stream of plain text; what it cost is counted once it's done.
  * @param {string} account_id
- * @param {import('#lib/learn/build_course.js').Course} course
+ * @param {string} page what's on their screen, in a few lines
  * @param {{ role: 'user' | 'assistant', content: string }[]} messages
  */
-export async function tutor_reply(account_id, course, messages) {
+export async function tutor_reply(account_id, page, messages) {
 	const kept = messages.slice(-turns_kept).map((m) => ({ role: m.role, content: m.content.slice(0, longest_turn) }));
 	// After a few turns in one language it keeps to it, whatever the rules say; a word at the
 	// end of the latest message, where it weighs most, keeps it answering in that message's.
 	const latest = kept.at(-1);
 	if (latest?.role === 'user') latest.content += "\n\n(reply in the language this message is written in, unless I've asked you to use another)";
 	const events = await ai().run(model, {
-		messages: [{ role: 'system', content: await system_for(account_id, course) }, ...kept],
-		max_tokens: 120,
+		messages: [{ role: 'system', content: await system_for(account_id, page) }, ...kept],
+		max_tokens: 220,
 		// Thinking first spends every token on that and says nothing, for no better answer.
 		chat_template_kwargs: { enable_thinking: false },
 		stream: true

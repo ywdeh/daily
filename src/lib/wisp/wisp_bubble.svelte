@@ -3,30 +3,57 @@
 	// under it to say something back. Only there while you're talking with it.
 	import { tick } from 'svelte';
 	import Icon from '#lib/ui/icon.svelte';
-	import { get_app } from '#lib/state/app_state.svelte.js';
-	import { course_by_id } from '#lib/learn/courses/index.js';
-	import { session } from '#lib/learn/session.svelte.js';
 	import { tutor } from '#lib/tutor/tutor.svelte.js';
 	import { sounds } from '#lib/ui/sounds.js';
 	import { t } from '#lib/ui/words.svelte.js';
+	import { fade, slide } from 'svelte/transition';
+	import { lay_out } from './layout.js';
 
-	const app = get_app();
-	// In a lesson, that lesson's course; otherwise the one picked.
-	const course = $derived(session.current?.course ?? course_by_id[app.data.learning.course]);
-	const thread = $derived(tutor.threads[course.id] ?? []);
-	// Only the last exchange shows: what you said, and what it says back.
-	const said = $derived.by(() => {
-		const asked = thread.findLast((m) => m.role === 'user');
-		return asked ? (asked.shown ?? asked.content) : '';
+	const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	// It shows once the wisp is there (it pops over first, from far off); if the wisp
+	// can't come (not shown, or held up), soon anyway.
+	let ready = $state(false);
+	$effect(() => {
+		if (!tutor.open) return void (ready = false);
+		if (tutor.arrived) return void (ready = true);
+		const timer = setTimeout(() => (ready = true), 1500);
+		return () => clearTimeout(timer);
 	});
-	// In the app's marks whatever the model writes: plain " for quotes in every language, a
-	// comma for a dash.
-	const plain_marks = (text) => text.replace(/[«»“”„]/g, '"').replace(/\s*[—–]\s*/g, ', ');
-	const reply = $derived(plain_marks(thread.at(-1)?.role === 'assistant' ? thread.at(-1)?.content ?? '' : ''));
+	const messages = $derived(tutor.messages);
+	// The whole talk, in one scroll, by exchange (what you said, what it said back): the
+	// latest in full, each one before it folded to just what you said, a press opening it.
+	const exchanges = $derived.by(() => {
+		/** @type {{ key: number, ask: import('#lib/tutor/tutor.svelte.js').Message | null, answers: import('#lib/tutor/tutor.svelte.js').Message[] }[]} */
+		const list = [];
+		messages.forEach((message, i) => {
+			if (message.role === 'user' || !list.length) list.push({ key: i, ask: message.role === 'user' ? message : null, answers: [] });
+			if (message.role === 'assistant' && message.content) list[list.length - 1].answers.push(message);
+		});
+		return list;
+	});
+	/** @type {Record<number, boolean>} which earlier exchanges are open */
+	let unfolded = $state({});
+	$effect(() => {
+		if (!tutor.open) unfolded = {};
+	});
+	const reply = $derived(messages.at(-1)?.role === 'assistant' ? messages.at(-1)?.content ?? '' : '');
+	$effect(() => {
+		if (ready) tick().then(() => words?.scrollTo({ top: words.scrollHeight }));
+	});
 	const problems = {
 		resting: "can't think right now, try me in a bit",
 		talked_out: "all talked out for today, see you tomorrow"
 	};
+	// While it thinks: a few twinkles, and now and then a word of what it's up to.
+	const musings = ['hmm, let me think', 'gathering sparkles', 'asking the stars', 'humming a little', 'turning it over'];
+	let musing = $state(0);
+	$effect(() => {
+		if (!tutor.busy) return;
+		musing = Math.floor(Math.random() * musings.length);
+		const timer = setInterval(() => (musing = (musing + 1) % musings.length), 1800);
+		return () => clearInterval(timer);
+	});
 
 	let draft = $state('');
 	/** @type {HTMLElement | undefined} */
@@ -45,7 +72,12 @@
 		const slack = 48;
 		const anchor = { x: tutor.where.x, y: tutor.where.y };
 		let catching_up = false;
-		let frame = requestAnimationFrame(function follow() {
+		/** @type {number | null} */
+		let placed_top = null;
+		let left_side = false;
+		let frame = 0;
+		// Placed at once (not a frame late, in the corner), then every frame after.
+		(function follow() {
 			frame = requestAnimationFrame(follow);
 			const away = Math.hypot(tutor.where.x - anchor.x, tutor.where.y - anchor.y);
 			if (away > slack) catching_up = true;
@@ -57,29 +89,66 @@
 			const { x, y } = anchor;
 			const { width, height } = bubble.getBoundingClientRect();
 			const on_screen = (value) => Math.min(innerWidth - width - 12, Math.max(12, value));
-			// Never over the wisp itself: however it bobs, its glow keeps `clear` to itself.
-			const wisp = tutor.where;
-			const clear = 40;
-			let left_side = x > innerWidth / 2;
-			let left = on_screen(left_side ? Math.min(x - 34, wisp.x - clear) - width : Math.max(x + 34, wisp.x + clear));
-			if (wisp.x + clear > left && wisp.x - clear < left + width) {
-				// Squeezed against the edge: the other side then.
-				left_side = !left_side;
-				left = on_screen(left_side ? wisp.x - clear - width : wisp.x + clear);
+			// Where it sits comes from where the wisp settled (`anchor`), never from where it
+			// is this moment, so it holds still while the wisp bobs and breathes beside it; only
+			// the tail follows that. Side and top are chosen when it opens and when it follows
+			// the wisp somewhere; growing (a reply coming in), its top stays put, and it moves
+			// up only as far as it must to stay on screen.
+			const clear = 44;
+			if (placed_top === null || catching_up) {
+				left_side = x > innerWidth / 2;
+				const room_below = y - 30 + height < innerHeight - 96;
+				placed_top = room_below ? y - 30 : y - height + 40;
 			}
-			const room_below = y - 30 + height < innerHeight - 96;
-			const top = Math.min(innerHeight - height - 96, Math.max(12, room_below ? y - 30 : y - height + 40));
+			let side = left_side;
+			let left = on_screen(side ? x - clear - width : x + clear);
+			if (x + clear > left && x - clear < left + width) {
+				// Squeezed against the edge: the other side then.
+				side = !side;
+				left = on_screen(side ? x - clear - width : x + clear);
+			}
+			const wisp = tutor.where;
+			const lowest = innerHeight - height - 96;
+			const top = Math.min(lowest, Math.max(12, placed_top));
 			bubble.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
-			bubble.dataset.side = left_side ? 'left' : 'right';
+			bubble.dataset.side = side ? 'left' : 'right';
 			// Its tail points at the wisp: level with it, its whole base (14px either way) kept
 			// on the straight side, clear of the rounded corners (22px).
 			const clear_of_corners = 22 + 14;
 			bubble.style.setProperty('--tail', `${Math.min(height - clear_of_corners, Math.max(clear_of_corners, wisp.y - top)).toFixed(1)}px`);
-		});
+		})();
 		return () => cancelAnimationFrame(frame);
 	});
+	// Open: you're put in the field, if you came to talk (not when it came to answer
+	// something you asked elsewhere, nor on a touch screen, where that pops up the keyboard).
+	// Closed: you're back where you were, if you were in it.
 	$effect(() => {
-		if (tutor.open) tick().then(() => field?.focus({ preventScroll: true }));
+		if (!ready) return;
+		const back_to = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+		if (tutor.typing && !matchMedia('(pointer: coarse)').matches) tick().then(() => field?.focus({ preventScroll: true }));
+		return () => {
+			const here = document.activeElement;
+			if (back_to?.isConnected && (!here || here === document.body || bubble?.contains(here))) back_to.focus({ preventScroll: true });
+		};
+	});
+
+	// A press anywhere else sends it off, like any popover (what you typed stays for next
+	// time). Not the things that open it (they toggle it themselves), nor the wisp itself.
+	$effect(() => {
+		if (!tutor.open) return;
+		/** @param {PointerEvent} event */
+		const outside = (event) => {
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target || bubble?.contains(target) || target.closest('[data-wisp-opener]')) return;
+			if (Math.hypot(event.clientX - tutor.where.x, event.clientY - tutor.where.y) < 30) return;
+			tutor.end();
+		};
+		// Not the very press that opened it.
+		const timer = setTimeout(() => addEventListener('pointerdown', outside, true));
+		return () => {
+			clearTimeout(timer);
+			removeEventListener('pointerdown', outside, true);
+		};
 	});
 	// Keep the newest words in view as they come, babbling them as they do (a blip now and
 	// then, not one per word).
@@ -98,7 +167,7 @@
 		const text = draft;
 		if (!text.trim() || tutor.busy) return;
 		draft = '';
-		if (!(await tutor.ask(course.id, text))) draft ||= text;
+		if (!(await tutor.ask(text))) draft ||= text;
 	}
 
 	function on_key(event) {
@@ -112,20 +181,62 @@
 	}
 </script>
 
-{#if tutor.open}
+{#snippet say(/** @type {{ text: string, bold: boolean }[]} */ runs)}
+	{#each runs as run, r (r)}{#if run.bold}<strong>{run.text}</strong>{:else}{run.text}{/if}{/each}
+{/snippet}
+
+{#snippet says(/** @type {string} */ content)}
+	<div class="says copy">
+		{#each lay_out(content) as block, b (b)}
+			{#if block.kind === 'p'}
+				<p>
+					{#each block.lines as line, l (l)}{#if l}<br />{/if}{@render say(line)}{/each}
+				</p>
+			{:else if block.kind === 'ul'}
+				<ul>{#each block.items as item, l (l)}<li>{@render say(item)}</li>{/each}</ul>
+			{:else}
+				<ol>{#each block.items as item, l (l)}<li>{@render say(item)}</li>{/each}</ol>
+			{/if}
+		{/each}
+	</div>
+{/snippet}
+
+{#if ready}
 	<!-- data-side is set as it follows the wisp; written here too so its styles are kept. -->
-	<div class="bubble" bind:this={bubble} role="dialog" aria-label={t('talking with the wisp')} data-wisp-talk data-side="left">
+	<div class="bubble" bind:this={bubble} role="dialog" aria-label={t('talking with the wisp')} data-wisp-talk data-side="left" out:fade={{ duration: calm ? 0 : 140 }}>
+		<!-- Always in reach, however far down you've read. -->
+		<div class="top">
+			<button class="icon_button done" type="button" onclick={() => tutor.end()} aria-label={t('done talking')} data-tip={t('done')} data-key="esc"><Icon name="close" size={14} /></button>
+		</div>
 		<div class="words" bind:this={words} aria-live="polite">
-			<button class="icon_button done" type="button" onclick={() => tutor.end()} aria-label={t('done talking')} data-tip={t('done')}><Icon name="close" size={14} /></button>
-			{#if said}<p class="said copy">{said}</p>{/if}
+			{#each exchanges as exchange, e (exchange.key)}
+				{#if e === exchanges.length - 1 || !exchange.ask}
+					{#if exchange.ask}<p class="said copy">{exchange.ask.shown ?? exchange.ask.content}</p>{/if}
+					{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{/each}
+				{:else}
+					{@const open = !!unfolded[exchange.key]}
+					<div class="past">
+						<button class="past_ask copy" type="button" aria-expanded={open} onclick={() => (unfolded[exchange.key] = !open)}>
+							<span>{exchange.ask.shown ?? exchange.ask.content}</span>
+							<span class="chevron" class:open><Icon name="down" size={14} /></span>
+						</button>
+						{#if open}
+							<div class="past_answers" transition:slide={{ duration: calm ? 0 : 180 }}>
+								{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{/each}
+							</div>
+						{/if}
+					</div>
+				{/if}
+			{/each}
 			{#if tutor.problem}
 				<p class="says">{t(problems[tutor.problem])}</p>
-			{:else if reply}
-				<p class="says copy">{reply}</p>
-			{:else if tutor.busy}
-				<p class="thinking" aria-label={t('thinking')}><span></span><span></span><span></span></p>
-			{:else}
-				<p class="says">{t(`ask me about ${course.name}, or write to me in it`)}</p>
+			{:else if tutor.busy && !reply}
+				<p class="thinking" aria-label={t('thinking')}>
+					<span class="twinkles" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+					{#key musing}<span class="musing">{t(musings[musing])}</span>{/key}
+				</p>
+			{:else if !messages.length}
+				<p class="says">{t('say anything, or ask me anything')}</p>
 			{/if}
 		</div>
 		<form class="say" onsubmit={(e) => (e.preventDefault(), send())}>
@@ -153,7 +264,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space_3);
-		padding: var(--space_4) var(--space_2) var(--space_2);
+		padding: var(--space_2);
 		border-radius: var(--radius_large);
 		background: var(--surface);
 		/* A hairline edge, which the tail carries on around itself. Solid, not see-through,
@@ -192,54 +303,166 @@
 		right: 100%;
 		scale: -1 1;
 	}
-	/* The ✕ sits in the top corner and the words flow around it, a little way off. */
+	/* A slim row over the words, the ✕ in its corner, always in reach. */
+	.top {
+		display: flex;
+		align-items: center;
+		min-height: 28px;
+		margin-bottom: calc(var(--space_1) - var(--space_3));
+		padding-left: var(--space_3);
+	}
 	.done {
-		float: right;
-		/* As tall as the first line, so it sits level with it. */
-		width: 22px;
-		height: 22px;
-		margin: 0 -4px var(--space_1) var(--space_3);
+		width: 28px;
+		height: 28px;
+		margin-left: auto;
 		color: var(--text_3);
 	}
 	.done:hover {
 		color: var(--text);
 	}
 	.words {
-		max-height: min(240px, 40dvh);
+		/* Room for the latest exchange; earlier ones are a scroll up. */
+		max-height: min(400px, 100dvh - 240px);
+		overscroll-behavior: contain;
 		overflow-y: auto;
 		padding: 0 var(--space_3);
 	}
-	.words > p + p {
+	.words > * + * {
 		margin-top: var(--space_1);
+	}
+	/* Each exchange a little apart from the one before. */
+	.words > .says + .said {
+		margin-top: var(--space_3);
 	}
 	.said {
 		color: var(--text_3);
 		font-size: var(--text_small);
 	}
 	.says {
-		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		font-size: 0.9375rem;
 		line-height: 1.5;
 		text-wrap: pretty;
 	}
+	/* Its paragraphs and little lists, a breath apart. */
+	.says > * + * {
+		margin-top: 0.6em;
+	}
+	.says ul,
+	.says ol {
+		display: grid;
+		gap: 0.25em;
+		padding-left: 1.2em;
+	}
+	.says ul {
+		list-style: none;
+	}
+	.says ul > li {
+		position: relative;
+	}
+	.says ul > li::before {
+		content: '';
+		position: absolute;
+		left: -0.85em;
+		top: 0.62em;
+		width: 0.3em;
+		height: 0.3em;
+		border-radius: 50%;
+		background: var(--accent, currentColor);
+		opacity: 0.8;
+	}
+	.says ol {
+		list-style: decimal;
+	}
+	.says ol > li::marker {
+		color: var(--text_3);
+	}
+	.says strong {
+		font-weight: 650;
+		color: var(--text);
+	}
+	/* Older turns, unfolded: quieter, so the latest still reads first. */
+	/* Earlier exchanges, folded: just what you said, a ▾ to open what it said back. */
+	.past {
+		border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
+	}
+	.words > .past + .past {
+		margin-top: 0;
+	}
+	.words > .past + * {
+		margin-top: var(--space_3);
+	}
+	.past_ask {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space_2);
+		padding: 6px 0;
+		color: var(--text_2);
+		font-size: var(--text_small);
+		text-align: left;
+	}
+	.past_ask:hover,
+	.past_ask[aria-expanded='true'] {
+		color: var(--text);
+	}
+	.chevron {
+		display: grid;
+		flex: none;
+		color: var(--text_3);
+		transition: rotate var(--base) var(--ease);
+	}
+	.chevron.open {
+		rotate: 180deg;
+	}
+	.past_answers {
+		padding-bottom: var(--space_2);
+	}
+	/* Thinking: little lights in its colour, twinkling and drifting up, and what it's up to. */
 	.thinking {
 		display: flex;
-		gap: 5px;
-		padding: var(--space_2) 0;
+		align-items: center;
+		gap: var(--space_3);
+		padding: var(--space_1) 0;
+		color: var(--text_3);
+		font-size: var(--text_small);
 	}
-	.thinking span {
-		width: 6px;
-		height: 6px;
+	.twinkles {
+		position: relative;
+		width: 26px;
+		height: 18px;
+		flex: none;
+	}
+	.twinkles span {
+		position: absolute;
+		bottom: 2px;
+		width: 5px;
+		height: 5px;
 		border-radius: 50%;
 		background: var(--accent);
-		animation: pulse 1.2s var(--ease_in_out) infinite;
+		box-shadow: 0 0 6px var(--accent);
+		animation: twinkle 1.6s var(--ease_in_out) infinite;
 	}
-	.thinking span:nth-child(2) {
-		animation-delay: 0.15s;
+	.twinkles span:nth-child(1) {
+		left: 0;
 	}
-	.thinking span:nth-child(3) {
-		animation-delay: 0.3s;
+	.twinkles span:nth-child(2) {
+		left: 7px;
+		animation-delay: 0.4s;
+	}
+	.twinkles span:nth-child(3) {
+		left: 14px;
+		animation-delay: 0.8s;
+	}
+	.twinkles span:nth-child(4) {
+		left: 21px;
+		width: 3px;
+		height: 3px;
+		animation-delay: 1.2s;
+	}
+	.musing {
+		animation: appear var(--base) var(--ease) both;
 	}
 	/* What you say, in a field of its own set into the bubble. */
 	.say {
@@ -280,9 +503,26 @@
 			scale: 0.94;
 		}
 	}
-	@keyframes pulse {
-		50% {
-			opacity: 0.25;
+	@keyframes twinkle {
+		0% {
+			opacity: 0;
+			translate: 0 0;
+			scale: 0.4;
+		}
+		40% {
+			opacity: 1;
+			scale: 1;
+		}
+		100% {
+			opacity: 0;
+			translate: 0 -12px;
+			scale: 0.5;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.twinkles span {
+			animation-name: none;
+			opacity: 0.6;
 		}
 	}
 </style>

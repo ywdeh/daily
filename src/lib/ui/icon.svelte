@@ -6,6 +6,7 @@
 		close: '<path d="M6 6l12 12M18 6 6 18"/>',
 		left: '<path d="m15 6-6 6 6 6"/>',
 		right: '<path d="m9 6 6 6-6 6"/>',
+		down: '<path d="m6 9 6 6 6-6"/>',
 		check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 		sound: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
 		repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',

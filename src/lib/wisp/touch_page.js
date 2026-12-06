@@ -3,48 +3,54 @@
 
 /** @type {HTMLElement | null} what holds its colour now */
 let infused = null;
+/** @type {{ flood: Element, blend: Element, mix: Element } | null} the filter that tints it, made once */
+let tint = null;
 
-/** Gives an element back as it was. @param {HTMLElement} element */
-function drain(element) {
-	element.classList.remove('wisp_infused');
-	for (const name of ['--infuse_x', '--infuse_y', '--infuse_front', '--infuse_rgb']) element.style.removeProperty(name);
-	if (element.hasAttribute('data-wisp-relative')) {
-		element.style.removeProperty('position');
-		element.removeAttribute('data-wisp-relative');
-	}
+/**
+ * An SVG filter giving whatever it's on the wisp's colour, only where the element itself is
+ * drawn (so nothing see-through fills in), mixed in by `amount`. On a dark page it's
+ * multiplied in, so the light things (words, marks) become exactly the wisp's colour and
+ * the dark stays dark; on a light page, where that would fill whole buttons, each pixel
+ * keeps how light it is and takes the colour's hue and saturation instead.
+ */
+function make_tint() {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	svg.setAttribute('aria-hidden', 'true');
+	svg.style.cssText = 'position: absolute; width: 0; height: 0; overflow: hidden';
+	svg.innerHTML = `<filter id="wisp_tint" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+		<feFlood flood-color="rgb(0 0 0)" result="colour" />
+		<feBlend in="colour" in2="SourceGraphic" mode="color" result="tinted" />
+		<feComposite in="tinted" in2="SourceGraphic" operator="in" result="kept" />
+		<feComposite in="kept" in2="SourceGraphic" operator="arithmetic" k1="0" k2="0" k3="1" k4="0" />
+	</filter>`;
+	document.body.append(svg);
+	return { flood: svg.querySelector('feFlood'), blend: svg.querySelector('feBlend'), mix: svg.querySelector('feComposite[operator="arithmetic"]') };
 }
 
 /**
- * Its colour flows into something like energy: spreading from where the wisp is (`at`,
- * relative to the element's corner) until, at `amount` 1, it has filled it, tinting it and
- * everything in it (words, icons, marks); going back down, it drains toward the same
- * place. 0 gives it back as it was. (base.css draws the tint.)
+ * Its colour flows into something: at `amount` 1 it fills it, tinting it and everything in
+ * it (words, icons, marks); going back down, it fades out of it. 0 gives it back as it was.
  * @param {HTMLElement | null} element
  * @param {number} amount 0…1
  * @param {number[]} rgb
- * @param {{ x: number, y: number }} [at]
  */
-export function infuse(element, amount, rgb, at = { x: 0, y: 0 }) {
+export function infuse(element, amount, rgb) {
 	if (infused && (infused !== element || amount < 0.005)) {
-		drain(infused);
+		infused.style.removeProperty('filter');
 		infused = null;
 	}
 	if (!element || amount < 0.005) return;
+	tint ??= make_tint();
 	if (!infused) {
 		infused = element;
-		if (getComputedStyle(element).position === 'static') {
-			element.style.position = 'relative';
-			element.setAttribute('data-wisp-relative', '');
-		}
-		element.classList.add('wisp_infused');
+		element.style.filter = 'url(#wisp_tint)';
 	}
-	// Far enough to reach every corner from where it started, with a soft front.
-	const { width, height } = element.getBoundingClientRect();
-	const reach = Math.hypot(Math.max(at.x, width - at.x), Math.max(at.y, height - at.y)) + 30;
-	element.style.setProperty('--infuse_x', `${at.x.toFixed(1)}px`);
-	element.style.setProperty('--infuse_y', `${at.y.toFixed(1)}px`);
-	element.style.setProperty('--infuse_front', `${(amount * reach).toFixed(1)}px`);
-	element.style.setProperty('--infuse_rgb', `${rgb[0] | 0} ${rgb[1] | 0} ${rgb[2] | 0}`);
+	tint.blend.setAttribute('mode', document.documentElement.dataset.theme === 'light' ? 'color' : 'multiply');
+	tint.flood.setAttribute('flood-color', `rgb(${rgb[0] | 0} ${rgb[1] | 0} ${rgb[2] | 0})`);
+	const k = Math.min(1, amount);
+	tint.mix.setAttribute('k2', k.toFixed(3));
+	tint.mix.setAttribute('k3', (1 - k).toFixed(3));
 }
 
 /** The page's accent becomes the wisp's colour; null gives it back to the theme. @param {number[] | null} rgb */

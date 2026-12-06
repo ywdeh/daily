@@ -10,7 +10,7 @@
 	import { WispEmote } from './emote.js';
 	import { moods, blend_toward } from './moods.js';
 	import { draw_wisp } from './draw.js';
-	import { glow_now, brighten, grow_bond, ease_with_you, gifts } from './glow.js';
+	import { glow_now, grow_bond, ease_with_you } from './glow.js';
 	import { track_pointer, find_lead_target, find_spots, find_cover, find_quiet, find_obstacles, locate } from './pointer.js';
 	import { on_wisp_event } from './wisp_events.js';
 	import { bump_element, wear_colour, infuse } from './touch_page.js';
@@ -65,15 +65,27 @@
 		addEventListener('scroll', drift, { passive: true });
 
 		// Read now and then, not every frame.
-		let glow = glow_now(app.data.wisp);
+		const glow = glow_now();
 		let ease = ease_with_you(app.data.wisp);
 		let lead = find_lead_target();
 		let company = 0;
+		let hour = new Date().getHours();
 		const every_second = setInterval(() => {
-			glow = glow_now(app.data.wisp);
 			ease = ease_with_you(app.data.wisp);
 			lead = find_lead_target();
+			hour = new Date().getHours();
 		}, 1000);
+		// What you're typing into, and when you last did: it glances over now and then.
+		/** @type {{ x: number, y: number, at: number } | null} */
+		let typed = null;
+		/** @param {Event} event */
+		const on_input = (event) => {
+			const field = event.target instanceof Element ? event.target.closest('input, textarea, [contenteditable="true"]') : null;
+			if (!field || field.closest('[data-wisp-talk]')) return;
+			const box = field.getBoundingClientRect();
+			typed = { x: Math.min(box.right - 12, box.left + 24 + (/** @type {HTMLInputElement} */ (field).value?.length ?? 0) * 7), y: box.top + box.height / 2, at: performance.now() };
+		};
+		addEventListener('input', on_input, true);
 		// Where not to go: a few times a second, since a lesson opens and closes quickly.
 		// And what it passes behind, as often (the page scrolls and changes under it).
 		let quiet = find_quiet();
@@ -84,20 +96,16 @@
 		}, 250);
 		// The page's accent follows its colour, a few times a second.
 		const every_moment = setInterval(() => wear_colour(color), 160);
-		// Time spent together, saved in one go every so often.
+		// Time spent together, saved in one go now and then (a save each time is a write).
 		const keep_company = () => {
-			if (company < 1) return;
-			brighten(app.data.wisp, company * gifts.company);
+			if (company < 10) return;
 			grow_bond(app.data.wisp, company);
 			company = 0;
 		};
-		const every_while = setInterval(keep_company, 20_000);
+		const every_while = setInterval(keep_company, 120_000);
 
 		const stop_listening = on_wisp_event((event) => {
-			if (event.kind === 'joy' && event.x !== undefined) {
-				mind.rejoice(event.x, event.y);
-				glow = glow_now(app.data.wisp);
-			}
+			if (event.kind === 'joy' && event.x !== undefined) mind.rejoice(event.x, event.y, event.strength);
 			if (event.kind === 'right') {
 				mind.cheer();
 				trail.burst(body.x, body.y, 8);
@@ -108,9 +116,9 @@
 		// A press right on it (not on something of the page's): it comes to talk.
 		/** @param {PointerEvent} event */
 		const on_press = (event) => {
-			if (tutor.open || Math.hypot(event.clientX - body.x, event.clientY - body.y) > 30) return;
-			if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, label, [contenteditable="true"]')) return;
-			tutor.start();
+			if (Math.hypot(event.clientX - body.x, event.clientY - body.y) > 30) return;
+			if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, label, [contenteditable="true"], [data-wisp-talk]')) return;
+			tutor.toggle();
 		};
 		addEventListener('pointerdown', on_press, { passive: true });
 
@@ -135,9 +143,12 @@
 		/** @type {HTMLElement | null} what holds some of its colour, and how much */
 		let tinted = null;
 		let tint = 0;
-		let infuse_from = { x: 0, y: 0 };
 		/** its colour as drawn: paler while some of it is somewhere else */
 		const drawn_color = [0, 0, 0];
+		/** the mood its colour follows, and how long another one has been showing instead */
+		let settled_mood = 'calm';
+		let mood_for = 0;
+		const mood_color = [0, 0, 0];
 		const tick = (now) => {
 			frame = requestAnimationFrame(tick);
 			const dt = Math.min(0.05, (now - last) / 1000);
@@ -147,8 +158,11 @@
 
 			// Talking with you: over to where it talks (beside what you asked about, or just right
 			// of the middle, a little low, so what it says sits in the middle), till you're done.
-			if (tutor.open) mind.talk(tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.55 });
+			if (tutor.open) mind.talk(tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.55 }, body);
 			else mind.stop_talking();
+			// What it says shows once it's there.
+			const arrived = mind.state === 'talk';
+			if (tutor.arrived !== arrived) tutor.arrived = arrived;
 			mind.thinking = tutor.busy;
 			tutor.where.x = body.x;
 			tutor.where.y = body.y;
@@ -165,6 +179,8 @@
 				busy: senses.busy(),
 				swirl: senses.swirl(),
 				quiet,
+				hour,
+				typing: typed && performance.now() - typed.at < 1500 ? typed : null,
 				find_spots,
 				find_cover,
 				locate
@@ -204,8 +220,6 @@
 
 			company += intent.company;
 			if (intent.caught) {
-				brighten(app.data.wisp, gifts.catch);
-				glow = glow_now(app.data.wisp);
 				trail.burst(body.x, body.y, 12);
 			}
 			if (intent.knock) {
@@ -216,7 +230,6 @@
 				trail.burst(intent.knock.x, intent.knock.y, 8);
 				bump_element(intent.knock);
 				sounds.boop();
-				brighten(app.data.wisp, gifts.catch);
 			}
 			if (intent.bump) {
 				// Bumped something it was playing with: it bounces off, and the thing jolts.
@@ -230,7 +243,21 @@
 			if ((mind.state === 'joy' || mind.state === 'welcome') && Math.random() < dt * 2) trail.burst(body.x, body.y, 6);
 
 			const dark = dark_now();
-			blend_toward(color, dark ? mood.dark : mood.light, Math.min(1, dt * 1.5));
+			// Its colour follows a mood only once it's lasted a while: a passing one (a right
+			// or wrong answer, a glance) only tints it a little, so it never flickers from
+			// colour to colour as moods come and go.
+			if (intent.mood === settled_mood) mood_for = 0;
+			else if ((mood_for += dt) > 1.6) {
+				settled_mood = intent.mood;
+				mood_for = 0;
+			}
+			const settled = moods[settled_mood];
+			const passing = Math.min(1, mood_for / 1.6) * 0.45;
+			for (let i = 0; i < 3; i++) {
+				const from = dark ? settled.dark[i] : settled.light[i];
+				mood_color[i] = from + ((dark ? mood.dark[i] : mood.light[i]) - from) * passing;
+			}
+			blend_toward(color, mood_color, Math.min(1, dt * 0.8));
 			const shimmer = 1 - mood.flicker * 0.25 * (0.5 + 0.5 * Math.sin(time * 7.3) * Math.sin(time * 3.1));
 
 			// While you're busy and it's only drifting (no eyes, nothing to show), it tucks its
@@ -255,15 +282,10 @@
 
 			// Its colour, poured into something and drawn back: a thread of specks runs between
 			// them, out while it pours, home while it takes it back.
-			if (intent.infuse && intent.infuse.element !== tinted) {
-				tinted = /** @type {HTMLElement} */ (intent.infuse.element);
-				// It flows in from the side the wisp is on (and drains back there).
-				const box = tinted.getBoundingClientRect();
-				infuse_from = { x: Math.min(box.width, Math.max(0, body.x - box.left)), y: Math.min(box.height, Math.max(0, body.y - box.top)) };
-			}
+			if (intent.infuse && intent.infuse.element !== tinted) tinted = /** @type {HTMLElement} */ (intent.infuse.element);
 			tint += ((intent.infuse?.amount ?? 0) - tint) * Math.min(1, dt * 6);
 			if (tinted) {
-				infuse(tinted, tint, color, infuse_from);
+				infuse(tinted, tint, color);
 				if (tint < 0.005) tinted = null;
 			}
 			if (intent.infuse && tinted && !calm_motion && Math.random() < dt * 14) {
@@ -322,6 +344,7 @@
 			removeEventListener('resize', fit);
 			removeEventListener('scroll', drift);
 			removeEventListener('pointerdown', on_press);
+			removeEventListener('input', on_input, true);
 			document.removeEventListener('visibilitychange', on_visibility);
 		};
 	});

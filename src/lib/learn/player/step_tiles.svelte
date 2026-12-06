@@ -20,7 +20,7 @@
 	function submit() {
 		if (feedback || !placed.length) return;
 		const checked = check_answer(placed.map((i) => step.tiles[i]).join(' '), step.item);
-		on_answer({ result: checked.result === 'right' ? 'right' : 'wrong', answer: checked.answer });
+		on_answer({ ...checked, result: checked.result === 'right' ? 'right' : 'wrong' });
 	}
 
 	function on_key(event) {
