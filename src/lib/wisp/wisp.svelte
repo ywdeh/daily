@@ -14,6 +14,7 @@
 	import { track_pointer, find_lead_target, find_spots, find_cover, find_quiet, find_obstacles, locate } from './pointer.js';
 	import { on_wisp_event } from './wisp_events.js';
 	import { bump_element, wear_colour, infuse } from './touch_page.js';
+	import { find_bodies, find_covers, draw_through } from './glow_through.js';
 	import { sounds } from '#lib/ui/sounds.js';
 	import { tutor } from '#lib/tutor/tutor.svelte.js';
 
@@ -21,9 +22,12 @@
 
 	/** @type {HTMLCanvasElement} */
 	let canvas;
+	/** @type {HTMLCanvasElement} its light through what covers it, over the page */
+	let through_canvas;
 
 	onMount(() => {
 		const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const through_ctx = /** @type {CanvasRenderingContext2D} */ (through_canvas.getContext('2d'));
 		const calm_motion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		// It drifts in from just past one side of the screen as the page opens, rather than
 		// popping up in the middle (unless motion's to be kept calm).
@@ -42,16 +46,23 @@
 
 		let width = 0;
 		let height = 0;
+		// Sized to what it really covers on screen (a scrollbar takes a little off the window),
+		// so where it draws is exactly where things are.
 		const fit = () => {
 			const ratio = devicePixelRatio || 1;
-			width = innerWidth;
-			height = innerHeight;
-			canvas.width = width * ratio;
-			canvas.height = height * ratio;
+			const box = canvas.getBoundingClientRect();
+			width = box.width || innerWidth;
+			height = box.height || innerHeight;
+			canvas.width = through_canvas.width = width * ratio;
+			canvas.height = through_canvas.height = height * ratio;
 			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			through_ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 		};
 		fit();
 		addEventListener('resize', fit);
+		// A scrollbar coming or going changes its size without the window changing.
+		const refit = new ResizeObserver(fit);
+		refit.observe(canvas);
 		// The page scrolls under it and it's carried along a little, much slower, like
 		// something floating a way above the page.
 		let scrolled = scrollY;
@@ -142,6 +153,11 @@
 		/** @type {HTMLElement | null} what holds some of its colour, and how much */
 		let tinted = null;
 		let tint = 0;
+		/** what on the page its light could come through (looked for now and then), and how much it does */
+		/** @type {ReturnType<typeof find_bodies>} */
+		let bodies = [];
+		let bodies_at = -Infinity;
+		let through = 0;
 		/** its colour as drawn: paler while some of it is somewhere else */
 		const drawn_color = [0, 0, 0];
 		/** the mood its colour follows, and how long another one has been showing instead */
@@ -316,6 +332,22 @@
 				presence: intent.presence,
 				hush
 			});
+
+			// Behind something, its light comes through it, soft and spread, like a torch
+			// through fingers. Over the page, nothing covers it, so it fades away.
+			through += ((in_front ? 0 : 1) - through) * Math.min(1, dt * 5);
+			if (through > 0.01 && now - bodies_at > 400) {
+				bodies_at = now;
+				bodies = find_bodies();
+			}
+			draw_through(through_ctx, through > 0.01 ? find_covers(bodies, body.x + shiver, body.y) : [], {
+				x: body.x + shiver,
+				y: body.y,
+				color: drawn_color,
+				strength: through * (0.35 + glow * 0.65) * shimmer * intent.presence * (1 - hush * 0.3),
+				width,
+				height
+			});
 		};
 		// It waits for the page to finish loading, and a moment more, before it comes in.
 		/** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -338,6 +370,7 @@
 			wear_colour(null);
 			infuse(null, 0, color);
 			removeEventListener('resize', fit);
+			refit.disconnect();
 			removeEventListener('scroll', drift);
 			removeEventListener('pointerdown', on_press);
 			removeEventListener('input', on_input, true);
@@ -347,6 +380,7 @@
 </script>
 
 <canvas bind:this={canvas} class="wisp" aria-hidden="true"></canvas>
+<canvas bind:this={through_canvas} class="through" aria-hidden="true"></canvas>
 
 <style>
 	/* Under the page (anything with a background covers it), or over it. */
@@ -360,5 +394,16 @@
 	}
 	.wisp:global(.front) {
 		z-index: 40;
+	}
+	/* Its light through what covers it: added on top of the page, under its talk. */
+	.through {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		z-index: 39;
+		pointer-events: none;
+		/* Light only adds: it brightens what it's on, never greys it. */
+		mix-blend-mode: screen;
 	}
 </style>
