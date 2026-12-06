@@ -129,13 +129,13 @@ export const ru = {
 	'say something': 'скажи что-нибудь',
 	'questions left today': 'вопросов на сегодня',
 	'{left} left': 'осталось {left}',
-	'say anything, or ask me anything': 'скажи что угодно или спроси о чём угодно',
+	'um, hi. ask me anything?': 'эм, привет. спросишь что-нибудь?',
 	'why not "{given}"?': 'почему не "{given}"?',
 	'hmm, let me think': 'хм, дай подумать',
 	'gathering sparkles': 'собираю искорки',
 	'asking the stars': 'спрашиваю у звёзд',
 	'humming a little': 'немножко напеваю',
 	'turning it over': 'кручу так и эдак',
-	"can't think right now, try me in a bit": 'не могу сейчас подумать, попробуй чуть позже',
-	'all talked out for today, see you tomorrow': 'на сегодня слова кончились, до завтра'
+	'my light went fuzzy, try me again in a bit': 'мой свет немного расплылся, попробуй чуть позже',
+	'all glowed out for today, see you tomorrow': 'я на сегодня совсем потускнел, до завтра'
 };

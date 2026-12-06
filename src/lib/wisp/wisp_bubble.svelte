@@ -44,8 +44,8 @@
 		if (ready) tick().then(() => words?.scrollTo({ top: words.scrollHeight }));
 	});
 	const problems = {
-		resting: "can't think right now, try me in a bit",
-		talked_out: "all talked out for today, see you tomorrow"
+		resting: 'my light went fuzzy, try me again in a bit',
+		talked_out: 'all glowed out for today, see you tomorrow'
 	};
 	// While it thinks: a few twinkles, and now and then a word of what it's up to.
 	const musings = ['hmm, let me think', 'gathering sparkles', 'asking the stars', 'humming a little', 'turning it over'];
@@ -241,7 +241,7 @@
 					{#key musing}<span class="musing">{t(musings[musing])}</span>{/key}
 				</p>
 			{:else if !messages.length}
-				<p class="says">{t('say anything, or ask me anything')}</p>
+				<p class="says">{t('um, hi. ask me anything?')}</p>
 			{/if}
 		</div>
 		<form class="say" onsubmit={(e) => (e.preventDefault(), send())}>
