@@ -32,6 +32,8 @@
 		});
 		return list;
 	});
+	const latest = $derived(exchanges.at(-1));
+	const history = $derived(exchanges.slice(0, -1).filter((exchange) => exchange.ask));
 	/** @type {Record<number, boolean>} which earlier exchanges are open */
 	let unfolded = $state({});
 	$effect(() => {
@@ -204,30 +206,33 @@
 {#if ready}
 	<!-- data-side is set as it follows the wisp; written here too so its styles are kept. -->
 	<div class="bubble" bind:this={bubble} role="dialog" aria-label={t('talking with the wisp')} data-wisp-talk data-side="left" out:fade={{ duration: calm ? 0 : 140 }}>
-		<!-- Always in reach, however far down you've read. -->
-		<div class="top">
-			<button class="icon_button done" type="button" onclick={() => tutor.end()} aria-label={t('done talking')} data-tip={t('done')} data-key="esc"><Icon name="close" size={14} /></button>
-		</div>
+		<!-- In the corner, always in reach however far down you've read; the words flow round it. -->
+		<button class="icon_button done" type="button" onclick={() => tutor.end()} aria-label={t('done talking')} data-tip={t('done')} data-key="esc"><Icon name="close" size={14} /></button>
 		<div class="words" bind:this={words} aria-live="polite">
-			{#each exchanges as exchange, e (exchange.key)}
-				{#if e === exchanges.length - 1 || !exchange.ask}
-					{#if exchange.ask}<p class="said copy">{exchange.ask.shown ?? exchange.ask.content}</p>{/if}
-					{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{/each}
-				{:else}
-					{@const open = !!unfolded[exchange.key]}
-					<div class="past">
-						<button class="past_ask copy" type="button" aria-expanded={open} onclick={() => (unfolded[exchange.key] = !open)}>
-							<span>{exchange.ask.shown ?? exchange.ask.content}</span>
-							<span class="chevron" class:open><Icon name="down" size={14} /></span>
-						</button>
-						{#if open}
-							<div class="past_answers" transition:slide={{ duration: calm ? 0 : 180 }}>
-								{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{/each}
-							</div>
-						{/if}
-					</div>
-				{/if}
-			{/each}
+			{#if !history.length}<span class="room_for_done" aria-hidden="true"></span>{/if}
+			{#if history.length}
+				<!-- Earlier exchanges, folded to what you said; a press opens what it said back. -->
+				<div class="history">
+					{#each history as exchange (exchange.key)}
+						{@const open = !!unfolded[exchange.key]}
+						<div class="past" class:open>
+							<button class="past_ask" type="button" aria-expanded={open} onclick={() => (unfolded[exchange.key] = !open)}>
+								<span class="past_text">{exchange.ask?.shown ?? exchange.ask?.content}</span>
+								<span class="chevron"><Icon name="down" size={14} /></span>
+							</button>
+							{#if open}
+								<div class="past_answers" transition:slide={{ duration: calm ? 0 : 180 }}>
+									{#each exchange.answers as answer, a (a)}{@render says(answer.content)}{/each}
+								</div>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			{/if}
+			{#if latest}
+				{#if latest.ask}<p class="said copy">{latest.ask.shown ?? latest.ask.content}</p>{/if}
+				{#each latest.answers as answer, a (a)}{@render says(answer.content)}{/each}
+			{/if}
 			{#if tutor.problem}
 				<p class="says">{t(problems[tutor.problem])}</p>
 			{:else if tutor.busy && !reply}
@@ -249,7 +254,8 @@
 				disabled={tutor.left === 0}
 				onkeydown={on_key}
 			></textarea>
-			{#if tutor.left !== null}<span class="left" data-tip={t('questions left today')}>{t('{left} left', { left: tutor.left })}</span>{/if}
+			<!-- Only once it's worth knowing. -->
+			{#if tutor.left !== null && tutor.left <= 20}<span class="left" data-tip={t('questions left today')}>{t('{left} left', { left: tutor.left })}</span>{/if}
 		</form>
 	</div>
 {/if}
@@ -260,10 +266,10 @@
 		top: 0;
 		left: 0;
 		z-index: 41;
-		width: min(300px, calc(100vw - 24px));
+		width: min(340px, calc(100vw - 24px));
 		display: flex;
 		flex-direction: column;
-		gap: var(--space_3);
+		gap: var(--space_2);
 		padding: var(--space_2);
 		border-radius: var(--radius_large);
 		background: var(--surface);
@@ -303,18 +309,13 @@
 		right: 100%;
 		scale: -1 1;
 	}
-	/* A slim row over the words, the ✕ in its corner, always in reach. */
-	.top {
-		display: flex;
-		align-items: center;
-		min-height: 28px;
-		margin-bottom: calc(var(--space_1) - var(--space_3));
-		padding-left: var(--space_3);
-	}
 	.done {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		z-index: 1;
 		width: 28px;
 		height: 28px;
-		margin-left: auto;
 		color: var(--text_3);
 	}
 	.done:hover {
@@ -322,21 +323,27 @@
 	}
 	.words {
 		/* Room for the latest exchange; earlier ones are a scroll up. */
-		max-height: min(400px, 100dvh - 240px);
+		max-height: min(420px, 100dvh - 240px);
 		overscroll-behavior: contain;
-		overflow-y: auto;
-		padding: 0 var(--space_3);
+		overflow: hidden auto;
+		padding: 14px var(--space_3) var(--space_1);
+		/* Scrolled, the words fade out under the top edge (and the ✕) rather than cut off. */
+		mask-image: linear-gradient(to bottom, transparent, #000 12px);
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--text) 14%, transparent) transparent;
 	}
-	.words > * + * {
-		margin-top: var(--space_1);
+	/* The ✕'s corner, kept clear on the first line. */
+	.room_for_done {
+		float: right;
+		width: 22px;
+		height: 18px;
 	}
-	/* Each exchange a little apart from the one before. */
-	.words > .says + .said {
-		margin-top: var(--space_3);
-	}
+	/* The latest exchange: what you said, small and quiet, just over what it says. */
 	.said {
+		margin-bottom: var(--space_1);
 		color: var(--text_3);
 		font-size: var(--text_small);
+		line-height: 1.4;
 	}
 	.says {
 		overflow-wrap: anywhere;
@@ -382,42 +389,58 @@
 		color: var(--text);
 	}
 	/* Older turns, unfolded: quieter, so the latest still reads first. */
-	/* Earlier exchanges, folded: just what you said, a ▾ to open what it said back. */
-	.past {
-		border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
-	}
-	.words > .past + .past {
-		margin-top: 0;
-	}
-	.words > .past + * {
-		margin-top: var(--space_3);
+	/* Earlier exchanges, folded: one quiet line each, set off from the latest by a hairline. */
+	.history {
+		display: grid;
+		/* Long questions are cut short with … rather than widening the column. */
+		grid-template-columns: minmax(0, 1fr);
+		margin: 0 calc(-1 * var(--space_2)) var(--space_3);
+		padding-bottom: var(--space_2);
+		border-bottom: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
 	}
 	.past_ask {
 		width: 100%;
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: var(--space_2);
-		padding: 6px 0;
-		color: var(--text_2);
+		padding: 5px var(--space_2);
+		border-radius: var(--radius_small, 8px);
+		color: var(--text_3);
 		font-size: var(--text_small);
 		text-align: left;
 	}
-	.past_ask:hover,
-	.past_ask[aria-expanded='true'] {
+	/* The first line keeps clear of the ✕. */
+	.past:first-child .past_ask {
+		width: calc(100% - 26px);
+	}
+	.past_text {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.past.open .past_text {
+		white-space: normal;
+	}
+	.past_ask:hover {
+		background: var(--surface_hover);
+		color: var(--text_2);
+	}
+	.past.open .past_ask {
 		color: var(--text);
 	}
 	.chevron {
 		display: grid;
 		flex: none;
-		color: var(--text_3);
+		opacity: 0.7;
 		transition: rotate var(--base) var(--ease);
 	}
-	.chevron.open {
+	.past.open .chevron {
 		rotate: 180deg;
 	}
 	.past_answers {
-		padding-bottom: var(--space_2);
+		padding: var(--space_1) var(--space_2) var(--space_3);
 	}
 	/* Thinking: little lights in its colour, twinkling and drifting up, and what it's up to. */
 	.thinking {
