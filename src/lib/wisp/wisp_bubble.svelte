@@ -208,7 +208,7 @@
 
 <!-- What it thought to itself, keeping something about you: quieter, off to one side of what it said. -->
 {#snippet thought(/** @type {string | undefined} */ text)}
-	{#if text}<p class="thought" in:fade={{ duration: calm ? 0 : 400, delay: calm ? 0 : 250 }}>{text}</p>{/if}
+	{#if text}<p class="thought" in:fade={{ duration: calm ? 0 : 400, delay: calm ? 0 : 250 }}><span class="glint" aria-hidden="true"></span>{text}</p>{/if}
 {/snippet}
 
 {#snippet says(/** @type {string} */ content)}
@@ -484,13 +484,24 @@
 	}
 	/* Thinking: little lights in its colour, twinkling and drifting up, and what it's up to. */
 	.thought {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space_2);
 		margin-top: var(--space_2);
-		padding-left: var(--space_3);
-		border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
 		color: var(--text_3);
 		font-size: var(--text_small);
 		font-style: italic;
 		line-height: 1.45;
+	}
+	/* One of its sparks, the same as when it's thinking: this is it, not something it said. */
+	.glint {
+		flex: none;
+		width: 4px;
+		height: 4px;
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 0 6px var(--accent);
+		transform: translateY(-2px);
 	}
 	.thinking {
 		display: flex;

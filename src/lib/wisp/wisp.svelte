@@ -13,8 +13,8 @@
 	import { glow_now, grow_bond, ease_with_you } from './glow.js';
 	import { track_pointer, find_lead_target, find_spots, find_cover, find_quiet, find_obstacles, locate } from './pointer.js';
 	import { on_wisp_event } from './wisp_events.js';
-	import { bump_element, wear_colour, infuse } from './touch_page.js';
-	import { find_bodies, find_covers, draw_through } from './glow_through.js';
+	import { bump_element, wear_colour } from './touch_page.js';
+	import { find_bodies, find_covers, draw_through, draw_filled } from './glow_through.js';
 	import { sounds } from '#lib/ui/sounds.js';
 	import { tutor } from '#lib/tutor/tutor.svelte.js';
 
@@ -152,6 +152,8 @@
 		let in_front = false;
 		/** @type {HTMLElement | null} what holds some of its colour, and how much */
 		let tinted = null;
+		/** jumped, and not yet showing where it landed */
+		let arriving = false;
 		let tint = 0;
 		/** what on the page its light could come through (looked for now and then), and how much it does */
 		/** @type {ReturnType<typeof find_bodies>} */
@@ -203,7 +205,7 @@
 			const mood = moods[intent.mood];
 			const pace = calm_motion ? 0.4 : 1;
 			if (intent.jump_to) {
-				// Gone from here in a puff, and out of nowhere there.
+				// Gone from here in a puff; the puff there waits till it starts to show.
 				trail.ring(body.x, body.y);
 				trail.burst(body.x, body.y, 10);
 				body.x = intent.jump_to.x;
@@ -211,9 +213,13 @@
 				body.vx = body.vy = 0;
 				body.keep_within(width, height);
 				trail.path.length = 0;
+				arriving = true;
+				sounds.teleport();
+			}
+			if (arriving && intent.presence > 0.02) {
+				arriving = false;
 				trail.ring(body.x, body.y);
 				trail.burst(body.x, body.y, 10);
-				sounds.teleport();
 			}
 			// Never aim it at the very edge; its own curve and carry would take it into the wall.
 			const target = { x: Math.min(width - 56, Math.max(56, intent.target.x)), y: Math.min(height - 56, Math.max(56, intent.target.y)) };
@@ -297,10 +303,7 @@
 			// them, out while it pours, home while it takes it back.
 			if (intent.infuse && intent.infuse.element !== tinted) tinted = /** @type {HTMLElement} */ (intent.infuse.element);
 			tint += ((intent.infuse?.amount ?? 0) - tint) * Math.min(1, dt * 6);
-			if (tinted) {
-				infuse(tinted, tint, color);
-				if (tint < 0.005) tinted = null;
-			}
+			if (tinted && tint < 0.005) tinted = null;
 			if (intent.infuse && tinted && !calm_motion && Math.random() < dt * 14) {
 				const box = tinted.getBoundingClientRect();
 				const there = { x: box.left + Math.random() * box.width, y: box.top + Math.random() * box.height };
@@ -348,6 +351,9 @@
 				width,
 				height
 			});
+			// What it pours itself into lights up from inside with the same light, its own
+			// colour, the part it gave.
+			if (tinted) draw_filled(through_ctx, tinted, { x: body.x, y: body.y, color, amount: tint });
 		};
 		// It waits for the page to finish loading, and a moment more, before it comes in.
 		/** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -368,7 +374,6 @@
 			stop_listening();
 			senses.stop();
 			wear_colour(null);
-			infuse(null, 0, color);
 			removeEventListener('resize', fit);
 			refit.disconnect();
 			removeEventListener('scroll', drift);

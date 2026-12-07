@@ -68,6 +68,10 @@ const feelings = { right: 0.9, wrong: 1.5 };
 const can_feel = ['wander', 'rest', 'survey', 'explore', 'vibe', 'hide', 'lead', 'cling'];
 
 const random_between = (a, b) => a + Math.random() * (b - a);
+/** Eased 0…1: slow at both ends. @param {number} u */
+const smooth = (u) => u * u * (3 - 2 * u);
+/** 0…1 to 0…1, slow at the end and a little past 1 before it gets there. @param {number} u */
+const swell_back = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
 
 /**
  * Somewhere on screen well away from where it is now (a teleport that lands next door
@@ -646,9 +650,11 @@ export class WispMind {
 				// Squeeze (eyes shut hard, shivering) → wink out → gone → pop up there.
 				// A hop in a chain is quicker: it's already got the knack.
 				const squeeze = this.#squeeze;
-				const out = squeeze + 0.22;
-				const gone = out + (squeeze < 0.5 ? 0.25 : 0.4);
-				const back = gone + (squeeze < 0.5 ? 0.3 : 0.4);
+				const fade = 0.3;
+				const out = squeeze + fade;
+				const gone = out + (squeeze < 0.5 ? 0.2 : 0.32);
+				const swell = squeeze < 0.5 ? 0.42 : 0.55;
+				const back = gone + swell;
 				this.#teleport_t += dt;
 				const t = this.#teleport_t;
 				intent.target = { x: self.x, y: self.y };
@@ -658,7 +664,13 @@ export class WispMind {
 				intent.mood = 'shy';
 				intent.looking = t < out;
 				intent.squint = t < squeeze ? Math.min(1, t / Math.min(0.18, squeeze * 0.5)) : t < out ? 1 : 0;
-				intent.presence = t < squeeze ? 1 - (t / squeeze) * 0.12 : t < out ? 0.88 * (1 - (t - squeeze) / 0.22) : t < gone ? 0 : Math.min(1, (t - gone) / 0.4);
+				// Every step eased, nothing linear: it draws in, slips away to a point, and comes
+				// back swelling a touch past its size before it settles.
+				intent.presence =
+					t < squeeze ? 1 - smooth(t / squeeze) * 0.12
+					: t < out ? 0.88 * (1 - smooth((t - squeeze) / fade))
+					: t < gone ? 0
+					: swell_back(Math.min(1, (t - gone) / swell));
 				if (t >= out && !this.#jumped) {
 					this.#jumped = true;
 					intent.jump_to = this.#teleport_to;

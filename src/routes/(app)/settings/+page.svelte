@@ -52,40 +52,40 @@
 		]}
 		on_choose={(value) => (settings.sound = value)}
 	/>
+	<hr />
 	<!-- What the wisp remembers about you: on or off, each fact to forget, or all of it. -->
-	<section class="memory">
-		<ChoiceRow
-			label={t("wisp's memory")}
-			value={memory.on}
-			options={[
-				{ value: true, label: t('on') },
-				{ value: false, label: t('off') }
-			]}
-			on_choose={(value) => (memory.on = value)}
-		/>
-		{#if memory.facts.length}
-			<ul class="facts">
-				{#each memory.facts.toReversed() as fact (fact.at + fact.text)}
-					<li animate:flip={{ duration: 200 }} out:fade={{ duration: 120 }}>
-						<span>{fact.text}</span>
-						<button
-							class="icon_button"
-							type="button"
-							aria-label={t('forget this')}
-							data-tip={t('forget this')}
-							onclick={() => (memory.facts = memory.facts.filter((f) => f !== fact))}
-						><Icon name="close" size={14} /></button>
-					</li>
-				{/each}
-			</ul>
-			<div class="forget_all">
-				<span class="hint">{t('{count} of {most} kept', { count: memory.facts.length, most: most_facts })}</span>
-				<HoldButton label={t('forget everything')} tone="danger" on_hold={() => (memory.facts = [])} />
-			</div>
-		{:else}
-			<p class="hint">{memory.on ? t('nothing remembered yet') : t("it won't remember anything")}</p>
-		{/if}
-	</section>
+	<ChoiceRow
+		label={t("wisp's memory")}
+		value={memory.on}
+		options={[
+			{ value: true, label: t('on') },
+			{ value: false, label: t('off') }
+		]}
+		on_choose={(value) => (memory.on = value)}
+	/>
+	{#if memory.facts.length}
+		<ul class="facts">
+			{#each memory.facts.toReversed() as fact (fact.at + fact.text)}
+				<li animate:flip={{ duration: 200 }} out:fade={{ duration: 120 }}>
+					<span>{fact.text}</span>
+					<button
+						class="icon_button"
+						type="button"
+						aria-label={t('forget this')}
+						data-tip={t('forget this')}
+						onclick={() => (memory.facts = memory.facts.filter((f) => f !== fact))}
+					><Icon name="close" size={14} /></button>
+				</li>
+			{/each}
+		</ul>
+		<div class="row">
+			<span class="label">{t('{count} of {most} kept', { count: memory.facts.length, most: most_facts })}</span>
+			<HoldButton label={t('forget everything')} tone="danger" on_hold={() => (memory.facts = [])} />
+		</div>
+	{:else}
+		<p class="row label">{memory.on ? t('nothing remembered yet') : t("it won't remember anything")}</p>
+	{/if}
+	<hr />
 	<form class="row" method="POST" action="/logout" bind:this={form}>
 		<span class="label">{data.name}</span>
 		<HoldButton label={t('sign out')} tone="danger" on_hold={sign_out} />
@@ -95,6 +95,9 @@
 
 <style>
 	.settings {
+		/* Every row the same distance apart, whatever it holds. */
+		display: grid;
+		gap: var(--space_2);
 		max-width: 520px;
 		margin: 0 auto;
 	}
@@ -103,62 +106,48 @@
 		align-items: center;
 		justify-content: space-between;
 		min-height: var(--row);
-		margin-top: var(--space_8);
 	}
 	.label {
 		color: var(--text_2);
 	}
+	/* Between kinds of setting: just more room, no line. */
+	hr {
+		height: var(--space_6);
+		margin: 0;
+		border: 0;
+	}
 	.updated {
 		color: var(--text_3);
 	}
-	.memory {
-		margin-top: var(--space_8);
-	}
+	/* What it keeps: one panel, as round as the pills, its edges in line with theirs. */
 	.facts {
-		display: grid;
-		gap: 2px;
-		margin-top: var(--space_3);
+		padding: var(--space_2) var(--space_2) var(--space_2) var(--space_5);
+		border-radius: var(--radius_large);
+		background: var(--surface);
 	}
 	.facts li {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space_3);
-		padding: var(--space_2) var(--space_2) var(--space_2) var(--space_4);
-		border-radius: var(--radius_small, 8px);
-		background: var(--surface);
+		min-height: 40px;
+		color: var(--text_2);
 		line-height: 1.4;
-	}
-	.facts li:first-child {
-		border-top-left-radius: var(--radius_large);
-		border-top-right-radius: var(--radius_large);
-	}
-	.facts li:last-child {
-		border-bottom-left-radius: var(--radius_large);
-		border-bottom-right-radius: var(--radius_large);
 	}
 	.facts .icon_button {
 		flex: none;
 		width: 32px;
 		height: 32px;
+		margin-right: 4px;
 		color: var(--text_3);
+		opacity: 0.6;
+		transition: opacity var(--fast) var(--ease);
+	}
+	.facts li:hover .icon_button,
+	.facts .icon_button:focus-visible {
+		opacity: 1;
 	}
 	.facts .icon_button:hover {
 		color: var(--text);
-	}
-	.forget_all {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space_4);
-		margin-top: var(--space_4);
-	}
-	.hint {
-		margin-top: var(--space_3);
-		color: var(--text_3);
-		font-size: var(--text_small);
-	}
-	.forget_all .hint {
-		margin-top: 0;
 	}
 </style>

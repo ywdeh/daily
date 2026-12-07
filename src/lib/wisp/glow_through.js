@@ -83,3 +83,36 @@ export function draw_through(ctx, covers, { x, y, color, strength, width, height
 	ctx.fillRect(x - 70, y - 70, 140, 140);
 	ctx.restore();
 }
+
+/**
+ * Its light poured into something: the same light as through a cover, but filling the whole
+ * thing from the side it comes in, as far as `amount` has got (0…1), a little brighter where
+ * it entered. Drawn over what draw_through left.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Element} element
+ * @param {{ x: number, y: number, color: number[], amount: number }} light
+ */
+export function draw_filled(ctx, element, { x, y, color, amount }) {
+	if (amount < 0.01) return;
+	const box = element.getBoundingClientRect();
+	if (!box.width || !box.height) return;
+	const radius = Math.min(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0, box.width / 2, box.height / 2);
+	// From the point of it nearest the wisp, out to its farthest corner.
+	const from_x = Math.min(Math.max(x, box.left), box.right);
+	const from_y = Math.min(Math.max(y, box.top), box.bottom);
+	const far = Math.hypot(Math.max(from_x - box.left, box.right - from_x), Math.max(from_y - box.top, box.bottom - from_y));
+	const spread = Math.max(40, far * (0.35 + amount * 0.9));
+	const [r, g, b] = color.map((c) => c | 0);
+	ctx.save();
+	ctx.beginPath();
+	ctx.roundRect(box.left, box.top, box.width, box.height, radius);
+	ctx.clip();
+	ctx.globalCompositeOperation = 'lighter';
+	const light = ctx.createRadialGradient(from_x, from_y, 0, from_x, from_y, spread);
+	light.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.42 * amount})`);
+	light.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${0.25 * amount})`);
+	light.addColorStop(1, `rgba(${r}, ${g}, ${b}, ${0.12 * amount * amount})`);
+	ctx.fillStyle = light;
+	ctx.fillRect(box.left, box.top, box.width, box.height);
+	ctx.restore();
+}

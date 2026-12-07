@@ -170,7 +170,14 @@ export function draw_wisp(ctx, { x, y, vx, vy, time, color, glow, shimmer, trail
 	}
 
 	ctx.globalCompositeOperation = 'source-over';
-	if (eyes.open > 0.02 && presence > 0.5) draw_eyes(ctx, x, y, core * breath, eyes);
+	// Its eyes fade with it, from about half there, rather than snapping in or out.
+	const eyes_seen = Math.min(1, Math.max(0, (presence - 0.35) / 0.4));
+	if (eyes.open > 0.02 && eyes_seen > 0.01) {
+		ctx.save();
+		ctx.globalAlpha = eyes_seen;
+		draw_eyes(ctx, x, y, core * breath, eyes);
+		ctx.restore();
+	}
 	if (emote.alpha > 0) draw_emote(ctx, x, y - core - 22 - emote.rise, emote, color);
 }
 
