@@ -86,13 +86,11 @@ export const ru = {
 
 	// lessons
 	close: 'закрыть',
-	'close (esc)': 'закрыть (esc)',
 	'one more time': 'ещё раз',
 	new: 'новое',
 	'new letter': 'новая буква',
 	'got it': 'понятно',
 	'hear it': 'послушать',
-	'hear it (r)': 'послушать (r)',
 	'what does this mean?': 'что это значит?',
 	'how do you read this?': 'как это читается?',
 	'how do you say this?': 'как это сказать?',

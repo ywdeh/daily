@@ -60,6 +60,14 @@
 		};
 		fit();
 		addEventListener('resize', fit);
+		// On a phone there's no room beside what you asked about: it talks from low on the
+		// right, just over the dock (and the keyboard, when that's up), its words over it.
+		const phone_spot = () => {
+			const view = visualViewport;
+			const bottom = view ? view.offsetTop + view.height : innerHeight;
+			const dock = document.querySelector('nav.dock')?.getBoundingClientRect();
+			return { x: width - 44, y: Math.min(bottom, dock && dock.top < bottom ? dock.top : bottom) - 44 };
+		};
 		// A scrollbar coming or going changes its size without the window changing.
 		const refit = new ResizeObserver(fit);
 		refit.observe(canvas);
@@ -175,7 +183,7 @@
 
 			// Talking with you: over to where it talks (beside what you asked about, or just right
 			// of the middle, a little high, so what it says sits in the middle, well over the dock), till you're done.
-			if (tutor.open) mind.talk(tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.46 }, body);
+			if (tutor.open) mind.talk(width < 600 ? phone_spot() : (tutor.spot ?? { x: Math.min(width - 60, width / 2 + 194), y: height * 0.46 }), body);
 			else mind.stop_talking();
 			// What it says shows once it's there.
 			const arrived = mind.state === 'talk';

@@ -13,4 +13,4 @@
 	}
 </script>
 
-<button class="icon_button" class:on={playing} onclick={say} aria-label={t('hear it')} title={t('hear it (r)')}><Icon name="sound" /></button>
+<button class="icon_button" class:on={playing} onclick={say} aria-label={t('hear it')} data-tip={t('hear it')} data-key="r"><Icon name="sound" /></button>

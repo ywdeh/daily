@@ -1,5 +1,5 @@
 <script>
-	import '@fontsource-variable/commissioner';
+	import '@fontsource-variable/geist';
 	import '#lib/styles/base.css';
 
 	let { children } = $props();

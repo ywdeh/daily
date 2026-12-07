@@ -32,7 +32,7 @@
 		height: 3px;
 		margin-top: -1px;
 		border-radius: 1px;
-		background: var(--bg);
+		background: var(--background);
 		opacity: 0.85;
 	}
 	/* Away: eyes shut, just a resting glow. */

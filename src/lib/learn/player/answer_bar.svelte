@@ -9,6 +9,10 @@
 	const verdicts = { right: 'right', close: 'almost, mind the letters', wrong: 'not quite' };
 	const ask_in = { en: '', ru: ' Answer in Russian.' };
 	const focus = (node) => node.focus({ preventScroll: true });
+	// On a short screen it can come in below the fold, under the dock: brought up into view.
+	const into_view = (node) => {
+		requestAnimationFrame(() => node.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+	};
 
 	/** What the step asked, in a few words. */
 	function task() {
@@ -46,7 +50,7 @@
 	}
 </script>
 
-<div class="feedback {feedback.result}" role="status">
+<div class="feedback {feedback.result}" role="status" {@attach into_view}>
 	<div>
 		<p class="verdict">{t(verdicts[feedback.result])}</p>
 		{#if feedback.result !== 'right'}<p class="answer copy" lang={course.voice}>{feedback.answer}</p>{/if}
@@ -69,6 +73,8 @@
 		border-radius: var(--radius_large);
 		background: var(--accent_soft);
 		color: var(--panel);
+		/* Scrolled to, it stops clear of the dock. */
+		scroll-margin-bottom: calc(var(--control) + var(--space_12) + env(safe-area-inset-bottom));
 		animation: rise var(--base) var(--ease) both;
 	}
 	.wrong {
@@ -115,6 +121,12 @@
 		}
 		.actions > * {
 			flex: 1;
+			min-width: 0;
+			padding: 0 var(--space_4);
+		}
+		/* No key to press on a phone. */
+		.kbd {
+			display: none;
 		}
 	}
 </style>

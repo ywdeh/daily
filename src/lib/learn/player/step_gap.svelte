@@ -47,9 +47,10 @@
 
 <style>
 	.sentence {
+		margin-left: var(--optical_edge);
 		font-size: var(--text_big);
 		font-weight: 600;
-		letter-spacing: -0.025em;
+		letter-spacing: var(--tracking_big);
 		line-height: 1.3;
 		text-wrap: pretty;
 	}

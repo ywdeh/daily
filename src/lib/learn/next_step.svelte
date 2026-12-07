@@ -45,12 +45,12 @@
 		align-items: baseline;
 		gap: var(--space_2);
 		font-size: var(--text_large);
-		letter-spacing: -0.015em;
+		letter-spacing: var(--tracking_large);
 		color: var(--text_2);
 	}
-	/* The level, just part of the line: a little brighter, nothing around it. */
+	/* The level, just part of the line: the same grey, a touch heavier, nothing around it. */
 	.level {
-		color: var(--text);
+		font-weight: 550;
 	}
 	/* How far through the course, last on the line and a step quieter. */
 	.percent {
@@ -59,10 +59,11 @@
 	}
 	.headline {
 		margin-top: var(--space_2);
+		margin-left: var(--optical_edge);
 		font-size: var(--text_huge);
 		font-weight: 600;
-		letter-spacing: -0.045em;
-		line-height: 1.05;
+		letter-spacing: var(--tracking_huge);
+		line-height: 1.1;
 		text-wrap: balance;
 	}
 	.actions {

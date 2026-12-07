@@ -166,7 +166,8 @@
 	}
 	@media (max-width: 640px) {
 		.content {
-			padding: var(--space_8) var(--space_4) calc(var(--space_12) + var(--control) + var(--space_4));
+			/* Clear of the notch above and the home bar below (the page runs edge to edge). */
+			padding: calc(var(--space_8) + env(safe-area-inset-top)) calc(var(--space_4) + env(safe-area-inset-right)) calc(var(--space_12) + var(--control) + var(--space_4) + env(safe-area-inset-bottom)) calc(var(--space_4) + env(safe-area-inset-left));
 		}
 	}
 </style>

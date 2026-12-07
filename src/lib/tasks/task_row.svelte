@@ -58,7 +58,7 @@
 		gap: var(--space_3);
 		width: 100%;
 		min-height: var(--row);
-		padding: var(--space_2) var(--space_4) var(--space_2) var(--space_3);
+		padding: var(--space_2) var(--space_4);
 		border-radius: var(--radius);
 		text-align: left;
 		transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease);

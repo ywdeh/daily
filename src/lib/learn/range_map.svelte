@@ -36,10 +36,10 @@
 		max-width: 620px;
 	}
 	.level {
-		margin: var(--space_16) 0 var(--space_2);
+		margin: var(--space_16) 0 var(--space_2) var(--optical_edge);
 		font-size: var(--text_big);
 		font-weight: 600;
-		letter-spacing: -0.03em;
+		letter-spacing: var(--tracking_big);
 	}
 	.level:first-child {
 		margin-top: 0;

@@ -19,10 +19,11 @@
 
 <style>
 	.phrase {
+		margin-left: var(--optical_edge);
 		font-size: var(--text_huge);
 		font-weight: 600;
-		letter-spacing: -0.04em;
-		line-height: 1.05;
+		letter-spacing: var(--tracking_huge);
+		line-height: 1.1;
 	}
 	.meaning {
 		font-size: var(--text_large);

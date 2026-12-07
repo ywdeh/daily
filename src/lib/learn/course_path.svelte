@@ -68,10 +68,10 @@
 		max-width: 620px;
 	}
 	.level {
-		margin: var(--space_16) 0 var(--space_2);
+		margin: var(--space_16) 0 var(--space_2) var(--optical_edge);
 		font-size: var(--text_big);
 		font-weight: 600;
-		letter-spacing: -0.03em;
+		letter-spacing: var(--tracking_big);
 	}
 	.level:first-child {
 		margin-top: 0;
@@ -83,7 +83,7 @@
 		margin-bottom: var(--space_2);
 		font-size: var(--text_large);
 		font-weight: 600;
-		letter-spacing: -0.015em;
+		letter-spacing: var(--tracking_large);
 		color: var(--text_2);
 	}
 	.step {
@@ -111,8 +111,11 @@
 	.step.locked {
 		color: var(--text_3);
 	}
+	/* Just as wide as it is: "next" and the others' wisps sit right after it, by what they're
+	   about, not off at the far edge of the column. */
 	.name {
-		flex: 1;
+		flex: 0 1 auto;
+		min-width: 0;
 	}
 	.mark {
 		flex: none;

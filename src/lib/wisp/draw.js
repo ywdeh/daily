@@ -425,7 +425,7 @@ function draw_emote(ctx, x, y, emote, color) {
 	ctx.translate(x + dx, y + dy);
 	ctx.rotate(angle);
 	ctx.scale(scale, scale);
-	ctx.font = '700 20px "Commissioner Variable", system-ui, sans-serif';
+	ctx.font = '700 20px "Geist Variable", system-ui, sans-serif';
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 	ctx.shadowColor = rgba(color, 0.8 * emote.alpha);

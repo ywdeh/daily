@@ -66,13 +66,17 @@
 {/if}
 
 <style>
+	/* Its word starts on the same line as the marks under it. */
 	.day {
 		margin-bottom: var(--space_3);
+		padding: 0 var(--space_4);
 	}
 	.day.away {
 		color: var(--accent);
 	}
+	/* Rows, the day and the field all share one outer edge; inside, the marks and the + share
+	   one line, and the titles and what you type another. */
 	.list {
-		margin: 0 calc(var(--space_3) * -1) var(--space_3);
+		margin-bottom: var(--space_3);
 	}
 </style>

@@ -53,11 +53,11 @@
 		align-items: baseline;
 		gap: var(--space_2);
 		font-size: var(--text_large);
-		letter-spacing: -0.015em;
+		letter-spacing: var(--tracking_large);
 		color: var(--text_2);
 	}
 	.span {
-		color: var(--text);
+		font-weight: 550;
 	}
 	/* How far through the range, last on the line and a step quieter. */
 	.percent {
@@ -66,10 +66,11 @@
 	}
 	.headline {
 		margin-top: var(--space_2);
+		margin-left: var(--optical_edge);
 		font-size: var(--text_huge);
 		font-weight: 600;
-		letter-spacing: -0.045em;
-		line-height: 1.05;
+		letter-spacing: var(--tracking_huge);
+		line-height: 1.1;
 	}
 	.actions {
 		display: flex;

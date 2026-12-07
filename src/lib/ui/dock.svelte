@@ -149,7 +149,7 @@
 	}
 	@media (max-width: 640px) {
 		.dock {
-			bottom: var(--space_4);
+			bottom: calc(var(--space_4) + env(safe-area-inset-bottom));
 		}
 	}
 </style>

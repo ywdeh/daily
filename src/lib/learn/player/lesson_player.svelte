@@ -109,7 +109,7 @@
      them how it went and the way on. -->
 <div class="player" data-wisp-quiet>
 	<header class="top">
-		<button class="icon_button" onclick={close_session} aria-label={t('close')} title={t('close (esc)')}><Icon name="close" /></button>
+		<button class="icon_button close" onclick={close_session} aria-label={t('close')} data-tip={t('close')} data-key="esc"><Icon name="close" /></button>
 		<div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
 			<span class="fill" style:width="{progress * 100}%"></span>
 		</div>
@@ -154,6 +154,11 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space_4);
+	}
+	/* Its round press area hangs out past the edge, so the ✕ itself lines up with the text
+	   under it (the ✕ is drawn inset in its box). */
+	.close {
+		margin-left: -15px;
 	}
 	.track {
 		flex: 1;

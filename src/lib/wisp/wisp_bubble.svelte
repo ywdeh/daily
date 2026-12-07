@@ -104,6 +104,28 @@
 			}
 			const { x, y } = anchor;
 			const { width, height } = bubble.getBoundingClientRect();
+			// What's really in view: on a phone the keyboard takes the bottom of the screen.
+			const view = visualViewport;
+			const view_top = view ? view.offsetTop : 0;
+			const view_bottom = view ? view.offsetTop + view.height : innerHeight;
+			const wisp = tutor.where;
+			// Narrow (a phone): no room beside it, so the bubble spans the screen, over or
+			// under the wisp, its tail pointing up or down at it.
+			if (innerWidth < 600) {
+				const dock = document.querySelector('nav.dock')?.getBoundingClientRect();
+				const floor = Math.min(view_bottom - 12, dock && dock.top < view_bottom ? dock.top - 16 : Infinity);
+				const room_above = y - 36 - view_top;
+				const room_below = floor - (y + 36);
+				if (placed_top === null || catching_up) left_side = room_above >= Math.min(height, room_below);
+				const above = left_side;
+				const top = Math.min(floor - height, Math.max(view_top + 12, above ? y - 36 - height : y + 36));
+				bubble.style.translate = `12px ${top.toFixed(1)}px`;
+				// Covering the wisp (no room either way): no tail.
+				bubble.dataset.side = wisp.y > top - 4 && wisp.y < top + height + 4 ? 'none' : wisp.y < top ? 'below' : 'above';
+				bubble.style.setProperty('--tail', `${Math.min(width - 36, Math.max(36, wisp.x - 12)).toFixed(1)}px`);
+				placed_top = top;
+				return;
+			}
 			const on_screen = (value) => Math.min(innerWidth - width - 12, Math.max(12, value));
 			// Where it sits comes from where the wisp settled (`anchor`), never from where it
 			// is this moment, so it holds still while the wisp bobs and breathes beside it; only
@@ -124,13 +146,12 @@
 				side = !side;
 				left = on_screen(side ? x - clear - width : x + clear);
 			}
-			const wisp = tutor.where;
 			// Never down onto the dock (a good gap over it), nor off the bottom.
 			const dock = document.querySelector('nav.dock')?.getBoundingClientRect();
 			const over_dock = dock && left < dock.right && left + width > dock.left;
-			const floor = over_dock ? Math.min(innerHeight - 16, dock.top - 24) : innerHeight - 16;
+			const floor = over_dock ? Math.min(view_bottom - 16, dock.top - 24) : view_bottom - 16;
 			const lowest = floor - height;
-			const top = Math.min(lowest, Math.max(16, placed_top));
+			const top = Math.min(lowest, Math.max(view_top + 16, placed_top));
 			bubble.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
 			bubble.dataset.side = side ? 'left' : 'right';
 			// Its tail points at the wisp: level with it, its whole base (14px either way) kept
@@ -334,6 +355,37 @@
 	.bubble:global([data-side='right'])::after {
 		right: 100%;
 		scale: -1 1;
+	}
+	/* On a phone, over or under the wisp: the same tail turned to point down or up, its
+	   base on the bubble's edge, level with the wisp across. */
+	.bubble:global([data-side='above'])::before,
+	.bubble:global([data-side='above'])::after,
+	.bubble:global([data-side='below'])::before,
+	.bubble:global([data-side='below'])::after {
+		left: calc(var(--tail, 40px) - 9px);
+	}
+	.bubble:global([data-side='above'])::before,
+	.bubble:global([data-side='above'])::after {
+		top: calc(100% - 5px);
+		rotate: 90deg;
+	}
+	.bubble:global([data-side='below'])::before,
+	.bubble:global([data-side='below'])::after {
+		top: -23px;
+		rotate: -90deg;
+	}
+	.bubble:global([data-side='none'])::before,
+	.bubble:global([data-side='none'])::after {
+		display: none;
+	}
+	@media (max-width: 599px) {
+		.bubble {
+			width: calc(100vw - 24px);
+		}
+		/* Room left for the wisp beside it, over or under. */
+		.bubble .words {
+			max-height: min(420px, 100dvh - 320px);
+		}
 	}
 	.done {
 		position: absolute;

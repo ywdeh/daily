@@ -54,7 +54,7 @@
 	.headline {
 		font-size: var(--text_big);
 		font-weight: 600;
-		letter-spacing: -0.03em;
+		letter-spacing: var(--tracking_big);
 	}
 	.score {
 		color: var(--text_2);

@@ -34,9 +34,6 @@
 	.spacer {
 		height: var(--space_16);
 	}
-	.side {
-		padding-top: var(--space_1);
-	}
 	@media (max-width: 820px) {
 		.home {
 			grid-template-columns: 1fr;

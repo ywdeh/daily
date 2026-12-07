@@ -179,6 +179,8 @@ body::after {
 	font-weight: 600;
 	text-align: center;
 }
+/* A touch screen has no keys to press: no key hints. */
+@media (hover: none) and (pointer: coarse) { .kbd { display: none; } }
 
 /* One choice of a few, in a pill. */
 .segmented {
